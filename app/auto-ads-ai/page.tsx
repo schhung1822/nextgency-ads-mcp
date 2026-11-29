@@ -26,7 +26,7 @@ import { FeatureCards } from "@/components/ads-mcp/feature-cards";
 import { FunnelChart } from "@/components/ads-mcp/funnel-chart";
 import { VideoBoard } from "@/components/ads-mcp/video-board";
 import { IndustryTabsDemo } from "@/components/ads-mcp/industry-tabs";
-import { ADS_MCP, POLICIES, SITE, formatVnd } from "@/lib/site";
+import { ADS_MCP, POLICIES, SITE, formatVnd, telHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -279,7 +279,7 @@ export default function AdsMcpPage() {
             <div className="grid gap-2 text-sm">
               <p className="font-semibold text-white">Liên hệ</p>
               {SITE.contact.zalo && <p>Zalo: {SITE.contact.zalo}</p>}
-              {SITE.contact.phone && <p>Hotline: {SITE.contact.phone}</p>}
+              <p>Hotline tư vấn: <a href={telHref(ADS_MCP.hotline)} className="font-semibold text-white hover:text-[#2ee6c9]">{ADS_MCP.hotline}</a></p>
               {SITE.contact.email && <p>Email: {SITE.contact.email}</p>}
               <a href={SITE.url} className="hover:text-[#2ee6c9]">{SITE.url.replace(/^https?:\/\//, "")}</a>
             </div>

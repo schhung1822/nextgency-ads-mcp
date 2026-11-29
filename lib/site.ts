@@ -30,7 +30,16 @@ export const SITE = {
  */
 export const ADS_MCP = {
   price: 4_000_000,
+  // Hotline tư vấn hiện ở form đăng ký, popup sau đăng ký và footer trang /auto-ads-ai.
+  hotline: "0972 655 357",
+  // Nhóm Zalo mời khách vào ngay sau khi đăng ký tư vấn.
+  zaloGroup: "https://zalo.me/g/wjh3xkcip7phppc2lzdi",
 } as const;
+
+/** Link gọi điện từ số hiển thị (bỏ khoảng trắng, dấu chấm...). */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
 
 /** Link mở Zalo của Nextgency (NEXT_PUBLIC_CONTACT_ZALO có thể là link zalo.me hoặc số điện thoại). Trống = chưa cấu hình. */
 export function zaloHref(): string {

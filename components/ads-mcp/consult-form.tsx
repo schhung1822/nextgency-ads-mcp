@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
@@ -9,24 +10,27 @@ import {
   Loader2Icon,
   LockIcon,
   MessageCircleIcon,
+  PhoneIcon,
   RocketIcon,
   SendIcon,
+  UsersIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import StarBorder from "@/components/react-bits/StarBorder";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getMetaBrowserIds, trackRegistrationComplete } from "@/lib/analytics-client";
 import { consultInputSchema } from "@/lib/consult-schema";
 import { ADS_RUNNER_OPTIONS, AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
-import { zaloHref } from "@/lib/site";
+import { ADS_MCP, telHref, zaloHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
  * Form đăng ký tư vấn cho trang /auto-ads-ai — nằm ngay trên trang (section #form), không phải popup.
- * Khách điền rồi gửi là xong: máy chủ báo về nhóm Lark (POST /api/consult) để đội ngũ liên hệ tư vấn.
+ * Khách điền rồi gửi: máy chủ báo về nhóm Lark (POST /api/consult) để đội ngũ liên hệ tư vấn.
+ * Gửi xong thì mở nhóm Zalo ở tab mới, còn tab này hiện lời xác nhận kèm popup mời vào nhóm.
  * Không có bước thanh toán, không tạo đơn hàng.
  */
-
-const ZALO_GROUP = "https://zalo.me/g/wjh3xkcip7phppc2lzdi";
 
 /** Nút "Đăng ký tư vấn" dùng khắp trang /auto-ads-ai — cuộn tới section #form thay vì mở popup. */
 export function RegisterButton({
@@ -78,15 +82,41 @@ export function RegisterButton({
   );
 }
 
-/** Khối đăng ký đặt ngay trong section #form của trang — điền thông tin, gửi, rồi hiện lời xác nhận. */
+/** Khối đăng ký đặt ngay trong section #form của trang — điền thông tin, gửi, rồi hiện lời xác nhận + popup mời vào nhóm Zalo. */
 export function RegistrationCard() {
   // Số điện thoại khách vừa đăng ký; null = chưa gửi.
   const [sentPhone, setSentPhone] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  function handleSent(phone: string) {
+    // Vẽ lời xác nhận rồi đưa nó về giữa màn hình TRƯỚC khi mở popup: popup khoá cuộn trang,
+    // nên cuộn sau khi mở có thể không ăn (nhất là trên iOS). Đóng popup là thấy ngay lời xác nhận.
+    flushSync(() => setSentPhone(phone));
+    cardRef.current?.scrollIntoView({ block: "center" });
+    setInviteOpen(true);
+  }
 
   return (
-    <div className="mx-auto max-w-xl rounded-[2rem] border border-[#2ee6c9]/20 bg-[#0e2824]/70 p-5 shadow-2xl shadow-black/20 sm:p-8">
-      {sentPhone === null ? <ConsultForm onSent={setSentPhone} /> : <SentView phone={sentPhone} />}
+    <div ref={cardRef} className="mx-auto max-w-xl rounded-[2rem] border border-[#2ee6c9]/20 bg-[#0e2824]/70 p-5 shadow-2xl shadow-black/20 sm:p-8">
+      {sentPhone === null ? <ConsultForm onSent={handleSent} /> : <SentView phone={sentPhone} />}
+      <ZaloGroupInvite open={inviteOpen} onOpenChange={setInviteOpen} />
     </div>
+  );
+}
+
+function HotlineLink({ className }: { className?: string }) {
+  return (
+    <a
+      href={telHref(ADS_MCP.hotline)}
+      className={cn(
+        "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#2ee6c9]/20 bg-[#081613] px-4 text-sm text-[#96b8b1] transition-colors hover:border-[#2ee6c9]/50 hover:text-white",
+        className,
+      )}
+    >
+      <PhoneIcon className="size-4 shrink-0 text-[#2ee6c9]" />
+      <span>Cần tư vấn ngay? Gọi <b className="font-bold text-white">{ADS_MCP.hotline}</b></span>
+    </a>
   );
 }
 
@@ -184,6 +214,9 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
         return;
       }
       trackRegistrationComplete(data.ref); // hoàn tất đăng ký tư vấn (đội ngũ đã nhận được thông tin)
+      // Mở nhóm Zalo ở tab mới; tab này hiện popup mời vào nhóm. Safari iOS, trình duyệt trong app Facebook/Zalo
+      // có thể chặn tab tự mở sau khi chờ máy chủ trả lời — khi đó khách bấm nút "Vào nhóm Zalo" trong popup.
+      window.open(ADS_MCP.zaloGroup, "_blank", "noopener,noreferrer");
       onSent(parsed.data.phone);
     } catch {
       toast.error("Có lỗi mạng, vui lòng thử lại.");
@@ -229,6 +262,7 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
           {submitting ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
           {submitting ? "Đang gửi..." : "Gửi đăng ký tư vấn"}
         </button>
+        <HotlineLink />
         <p className="flex items-start justify-center gap-1.5 text-center text-[11px] leading-snug text-[#6e918a]">
           <LockIcon className="mt-0.5 size-3 shrink-0" />
           <span>
@@ -245,15 +279,9 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
 
 function SentView({ phone }: { phone: string }) {
   const directZalo = zaloHref();
-  const ref = useRef<HTMLDivElement>(null);
-
-  // Lời xác nhận thấp hơn form nên có thể nằm ngoài màn hình sau khi gửi — đưa nó về giữa màn hình.
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "center" });
-  }, []);
 
   return (
-    <div ref={ref} role="status" className="grid gap-5 text-center">
+    <div role="status" className="grid gap-5 text-center">
       <div className="grid justify-items-center gap-2.5">
         <span className="grid size-[76px] place-items-center rounded-full bg-[#2ee6c9] text-[#06110f]">
           <CheckCircle2Icon className="size-10" />
@@ -283,10 +311,68 @@ function SentView({ phone }: { phone: string }) {
             <MessageCircleIcon className="size-5" /> Nhắn Zalo với Nextgency
           </a>
         )}
-        <a href={ZALO_GROUP} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#2ee6c9]/30 bg-[#2ee6c9]/10 px-5 py-2 text-sm leading-snug font-bold text-[#2ee6c9] transition-colors hover:bg-[#2ee6c9]/20 sm:text-base">
+        <a href={ADS_MCP.zaloGroup} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#2ee6c9]/30 bg-[#2ee6c9]/10 px-5 py-2 text-sm leading-snug font-bold text-[#2ee6c9] transition-colors hover:bg-[#2ee6c9]/20 sm:text-base">
           <RocketIcon className="size-5 shrink-0" /> Vào nhóm Zalo xem AI chạy quảng cáo thật
         </a>
+        <HotlineLink />
       </div>
     </div>
+  );
+}
+
+/* ------------------------------ Popup mời vào nhóm Zalo ------------------------------ */
+
+const INVITE_POINTS = [
+  "Xem AI lên quảng cáo, tự tối ưu và gửi báo cáo mỗi sáng trên tài khoản thật",
+  "Hỏi trực tiếp đội ngũ Nextgency về cách làm và chi phí cho ngành của bạn",
+  "Nhận mẹo chạy quảng cáo ra tin nhắn, ra lịch hẹn và cập nhật tính năng mới",
+];
+
+function ZaloGroupInvite({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[94dvh] gap-0 overflow-y-auto rounded-[1.75rem] bg-[#0e2824] p-6 text-[#e8f4f1] ring-[#2ee6c9]/25 sm:max-w-md sm:p-7"
+      >
+        <DialogClose aria-label="Đóng" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full text-[#96b8b1] transition-colors hover:bg-white/8 hover:text-white">
+          <XIcon className="size-5" />
+        </DialogClose>
+
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#0068ff] text-white shadow-[0_0_0_6px_rgba(0,104,255,.22)]">
+          <UsersIcon className="size-8" />
+        </span>
+        <DialogTitle className="mt-4 text-center text-xl leading-snug font-black text-white sm:text-2xl">
+          Đăng ký thành công!
+          <span className="block text-[#2ee6c9]">Mời bạn vào nhóm Zalo</span>
+        </DialogTitle>
+        <DialogDescription className="mt-2 text-center text-sm leading-relaxed text-[#96b8b1]">
+          Trong lúc chờ Nextgency liên hệ tư vấn (trong 24 giờ), vào nhóm để hiểu rõ dịch vụ trước:
+        </DialogDescription>
+
+        <ul className="mt-4 grid gap-2.5 rounded-2xl border border-[#2ee6c9]/15 bg-[#081613] p-4 text-left text-sm leading-snug text-[#e8f4f1]">
+          {INVITE_POINTS.map((point) => (
+            <li key={point} className="flex gap-2.5">
+              <CheckCircle2Icon className="mt-px size-4 shrink-0 text-[#2ee6c9]" />
+              {point}
+            </li>
+          ))}
+        </ul>
+
+        <a
+          href={ADS_MCP.zaloGroup}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => onOpenChange(false)}
+          className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0068ff] text-base font-bold text-white shadow-[0_10px_28px_rgba(0,104,255,.35)] transition-transform hover:-translate-y-0.5"
+        >
+          <UsersIcon className="size-5" /> Vào nhóm Zalo ngay
+        </a>
+        <p className="mt-2 text-center text-xs text-[#6e918a]">Nếu tab nhóm Zalo chưa tự mở, bấm nút trên để vào.</p>
+
+        <HotlineLink className="mt-4" />
+        <DialogClose className="mx-auto mt-2 px-3 py-1.5 text-sm text-[#6e918a] transition-colors hover:text-white">Để sau</DialogClose>
+      </DialogContent>
+    </Dialog>
   );
 }
