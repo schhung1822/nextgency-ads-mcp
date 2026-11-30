@@ -15,7 +15,19 @@ Giá lấy từ server ([lib/site.ts](lib/site.ts) → `SITE.price` = 1.999.000�
 
 ### Trang `/auto-ads-ai` (đăng ký tư vấn, không thanh toán)
 
-Khách điền form → `POST /api/consult` → server gửi thẻ **Lark** "Đăng ký tư vấn mới" để đội ngũ liên hệ. Không tạo đơn, không lưu MySQL, không cần SePay. Lark là nơi duy nhất nhận thông tin khách: thiếu `LARK_WEBHOOK_URL` hoặc Lark báo lỗi (sau 1 lần thử lại) thì khách thấy thông báo lỗi và được mời gửi lại, không báo "đã nhận" suông.
+Khách điền form → `POST /api/consult` → server gửi thẻ **Lark** "Đăng ký tư vấn mới" để đội ngũ liên hệ, đồng thời ghi một dòng vào bảng MySQL **`consult_leads`**. Không tạo đơn, không cần SePay. Lark là nơi đội ngũ nhận việc: thiếu `LARK_WEBHOOK_URL` hoặc Lark báo lỗi (sau 1 lần thử lại) thì khách thấy thông báo lỗi và được mời gửi lại, không báo "đã nhận" suông.
+
+Bảng `consult_leads` (mỗi lượt gửi form là một dòng, giờ lưu theo UTC):
+
+| Nhóm cột | Cột |
+|---|---|
+| Khách điền | `ref` (mã TV… trong thẻ Lark), `name`, `phone`, `email`, `business`, `ads_runner`, `ad_budget` |
+| Dấu vết lượt truy cập | `client_ip`, `ip_source`, `user_agent`, `fbp`, `fbc`, `page_url` (địa chỉ trang kèm utm/fbclid), `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
+| Trạng thái | `lark_notified_at` (trống = chưa báo được về Lark, cần liên hệ khách theo bảng), `created_at` |
+
+Bảng được tự tạo ở lần ghi đầu tiên nếu chưa có (không bắt buộc chạy `npm run db:migrate`). Ghi bảng lỗi (chưa cấu hình `DATABASE_URL`, DB sập) không chặn việc nhận đăng ký: chỉ in log `[consult] … chưa ghi được vào bảng consult_leads`.
+
+**IP của khách** ([lib/client-ip.ts](lib/client-ip.ts)): máy chủ đọc lần lượt các header `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, `true-client-ip`, `x-vercel-forwarded-for`, `forwarded` và chỉ nhận địa chỉ công khai. Nếu web chạy sau proxy không chuyển tiếp IP (khi đó `x-forwarded-for` chỉ là `::ffff:127.0.0.1`), máy chủ dùng IP do trình duyệt của khách tự tra qua Cloudflare (`/cdn-cgi/trace`, dự phòng ipify) và gửi kèm form. Cột `ip_source` cho biết nguồn: `header` hoặc `browser`. Đơn ở trang chủ (`order_tracking.client_ip`) cũng dùng cách này.
 
 ## Cấu hình
 
@@ -78,7 +90,7 @@ Vercel không có IP cố định, nên VPS phải cho phép kết nối từ In
 ### Tạo bảng
 Điền `DATABASE_URL` vào `.env` rồi chạy: `npm run db:migrate` (đọc [db/schema.sql](db/schema.sql); an toàn khi chạy lại). Hoặc dán file đó vào phpMyAdmin/Adminer.
 
-Các bảng chính: `orders` (đơn + trạng thái), `sepay_transactions` (giao dịch ngân hàng), `paypal_transactions` (PayPal capture), `rate_limits` và `order_tracking`. Mỗi mã giao dịch/capture chỉ được xử lý một lần.
+Các bảng chính: `orders` (đơn + trạng thái), `sepay_transactions` (giao dịch ngân hàng), `paypal_transactions` (PayPal capture), `consult_leads` (đăng ký tư vấn ở `/auto-ads-ai`), `rate_limits` và `order_tracking`. Mỗi mã giao dịch/capture chỉ được xử lý một lần.
 
 ### Trạng thái đơn (`orders.status`)
 | Giá trị | Ý nghĩa |

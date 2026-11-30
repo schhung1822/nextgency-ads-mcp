@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { resolveClientIp } from "@/lib/client-ip";
 import { createOrder, getOrder, isPersistent, rateLimit, type Order } from "@/lib/orders";
 import { orderInputSchema } from "@/lib/order-schema";
 import { buildPaymentInfo, generateOrderCode, isSepayConfigured } from "@/lib/sepay";
@@ -26,8 +27,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!(await rateLimit(`order:${ip}`, 8, 600))) {
+  // IP máy chủ đọc được từ proxy/CDN (xem lib/client-ip.ts); không đọc được thì các khách dùng chung một ngưỡng.
+  const headerIp = resolveClientIp(request.headers).ip;
+  if (!(await rateLimit(`order:${headerIp ?? "unknown"}`, 8, 600))) {
     return NextResponse.json(
       { error: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút." },
       { status: 429, headers: noStore },
@@ -82,9 +84,11 @@ export async function POST(request: Request) {
 
   // Hoàn tất đăng ký → báo Meta Conversions API (cùng event_id với Pixel trình duyệt). Ngữ cảnh trình duyệt
   // được lưu lại để lúc thanh toán (khách có thể đã đóng trang) vẫn báo Purchase đúng người.
+  // Máy chủ không thấy IP thật (chạy sau proxy không chuyển tiếp) thì dùng IP do trình duyệt tự tra và gửi kèm.
+  const tracking = (body as { tracking?: unknown } | null)?.tracking;
   const trackingCtx = {
-    ...sanitizeMetaIds((body as { tracking?: unknown } | null)?.tracking),
-    ip: ip === "unknown" ? undefined : ip,
+    ...sanitizeMetaIds(tracking),
+    ip: resolveClientIp(request.headers, (tracking as { ip?: unknown } | null | undefined)?.ip).ip,
     userAgent: request.headers.get("user-agent") ?? undefined,
   };
   after(async () => {

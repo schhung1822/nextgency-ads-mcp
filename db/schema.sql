@@ -117,6 +117,37 @@ CREATE TABLE IF NOT EXISTS order_tracking (
   PRIMARY KEY (order_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Sổ đăng ký tư vấn của trang /auto-ads-ai: mỗi lượt gửi form là một dòng (thông tin khách điền + dấu vết lượt
+-- truy cập). Ứng dụng tự tạo bảng này ở lần ghi đầu tiên nếu chưa có — giữ đồng bộ với lib/consult-leads.ts.
+CREATE TABLE IF NOT EXISTS consult_leads (
+  id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ref              VARCHAR(20)   NOT NULL COMMENT 'Mã đăng ký hiện trong thẻ Lark, vd TV12345678',
+  name             VARCHAR(120)  NOT NULL,
+  phone            VARCHAR(20)   NOT NULL,
+  email            VARCHAR(160)  NULL,
+  business         VARCHAR(80)   NULL COMMENT 'Lĩnh vực kinh doanh (chữ hiển thị)',
+  ads_runner       VARCHAR(80)   NULL COMMENT 'Quảng cáo đang do ai chạy (chữ hiển thị)',
+  ad_budget        VARCHAR(80)   NULL COMMENT 'Tiền quảng cáo mỗi tháng (chữ hiển thị)',
+  client_ip        VARCHAR(64)   NULL COMMENT 'IP công khai của khách',
+  ip_source        VARCHAR(10)   NULL COMMENT 'header = máy chủ đọc từ proxy/CDN, browser = trình duyệt tự tra',
+  user_agent       VARCHAR(400)  NULL,
+  fbp              VARCHAR(120)  NULL COMMENT 'Cookie _fbp của Meta Pixel',
+  fbc              VARCHAR(320)  NULL COMMENT 'Cookie _fbc / fbclid của Meta',
+  page_url         VARCHAR(1000) NULL COMMENT 'Địa chỉ trang lúc gửi form (kèm utm, fbclid)',
+  referrer         VARCHAR(500)  NULL COMMENT 'Trang đưa khách tới',
+  utm_source       VARCHAR(150)  NULL,
+  utm_medium       VARCHAR(150)  NULL,
+  utm_campaign     VARCHAR(150)  NULL,
+  utm_content      VARCHAR(150)  NULL,
+  utm_term         VARCHAR(150)  NULL,
+  lark_notified_at DATETIME      NULL COMMENT 'NULL = chưa báo được về Lark, cần liên hệ khách theo bảng này',
+  created_at       DATETIME      NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_ref (ref),
+  KEY idx_created (created_at),
+  KEY idx_phone (phone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Giới hạn tần suất (chống spam tạo đơn)
 CREATE TABLE IF NOT EXISTS rate_limits (
   k   VARCHAR(120) NOT NULL,

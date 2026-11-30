@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Vnd } from "@/components/landing/vnd";
-import { getMetaBrowserIds, trackPurchaseComplete, trackRegistrationComplete } from "@/lib/analytics-client";
+import { getVisitTracking, lookupBrowserIp, trackPurchaseComplete, trackRegistrationComplete } from "@/lib/analytics-client";
 import { orderInputSchema } from "@/lib/order-schema";
 import { SITE, formatVnd } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -220,6 +220,11 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
   const [consent, setConsent] = useState(false);
   const [ghUser, setGhUser] = useState<GhUser | null>(null);
 
+  // Tra IP công khai của khách ngay khi form mở, để lúc đặt hàng đã có sẵn (máy chủ không tự thấy được IP thật).
+  useEffect(() => {
+    void lookupBrowserIp();
+  }, []);
+
   // Thông báo lỗi từng ô: bản tiếng Việt lấy từ schema, bản tiếng Anh dịch theo tên ô.
   const fieldMsg = (field: string, fallback: string) => tx.fieldErrors?.[field] ?? fallback;
 
@@ -259,8 +264,8 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // tracking: _fbp/_fbc của Meta Pixel để máy chủ báo Purchase qua Conversions API đúng người xem quảng cáo
-        body: JSON.stringify({ ...raw, tracking: getMetaBrowserIds() }),
+        // tracking: _fbp/_fbc của Meta Pixel và IP của khách, để máy chủ báo Purchase qua Conversions API đúng người xem quảng cáo
+        body: JSON.stringify({ ...raw, tracking: await getVisitTracking() }),
       });
       const data = await res.json();
       if (!res.ok) {

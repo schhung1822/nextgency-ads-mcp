@@ -19,6 +19,7 @@ export default function PrivacyPage() {
       <Sec n={2} title="Dữ liệu chúng tôi xử lý">
         <Ul>
           <li><b>Thông tin đặt hàng:</b> họ tên, số điện thoại/Zalo, email, tên tài khoản GitHub (nếu bạn cung cấp) và ghi chú bạn nhập trong biểu mẫu.</li>
+          <li><b>Đăng ký tư vấn:</b> họ tên, số điện thoại/Zalo, email (nếu có), lĩnh vực kinh doanh, tình hình và mức chi quảng cáo bạn chọn trong biểu mẫu; kèm địa chỉ IP, thông tin trình duyệt, địa chỉ trang bạn đang xem (gồm tham số quảng cáo như utm, fbclid), trang đưa bạn tới website và cookie _fbp, _fbc.</li>
           <li><b>Giao dịch:</b> mã đơn, số tiền, trạng thái thanh toán, và dữ liệu giao dịch ngân hàng do SePay gửi về (ngân hàng, mã giao dịch, thời gian, nội dung chuyển khoản).</li>
           <li><b>Kỹ thuật:</b> địa chỉ IP và nhật ký truy cập ở mức máy chủ, dùng để bảo mật và giới hạn tần suất chống spam/lạm dụng.</li>
           <li><b>Hỗ trợ:</b> nội dung, ảnh chụp màn hình, thông báo lỗi và thông tin khác bạn chủ động gửi khi yêu cầu hỗ trợ.</li>
@@ -50,7 +51,7 @@ export default function PrivacyPage() {
           <li><b>Google Tag Manager / Google Analytics:</b> ghi nhận lượt xem trang và các hành động như hoàn tất đăng ký, hoàn tất thanh toán. Các công cụ này có thể đặt cookie (ví dụ _ga) và nhận địa chỉ IP, thông tin trình duyệt/thiết bị của bạn.</li>
           <li><b>Meta Pixel và Meta Conversions API:</b> ghi nhận các hành động trên để đo lường và tối ưu quảng cáo; có thể đặt cookie (_fbp, _fbc). Khi bạn đăng ký hoặc thanh toán, máy chủ của chúng tôi gửi cho Meta email, số điện thoại, họ tên (đã băm một chiều bằng SHA-256), địa chỉ IP, thông tin trình duyệt, mã đơn và giá trị đơn hàng. Chúng tôi không gửi ghi chú, tên tài khoản GitHub hay thông tin ngân hàng của bạn.</li>
         </Ul>
-        <p>Bạn có thể từ chối hoặc xóa cookie trong trình duyệt, dùng tiện ích chặn theo dõi, hoặc liên hệ chúng tôi để yêu cầu ngừng dùng dữ liệu của bạn cho mục đích này. Ngoài ra, khi hiển thị mã QR, trình duyệt của bạn tải hình ảnh từ dịch vụ qr.sepay.vn nên địa chỉ IP của bạn được gửi tới bên đó theo chính sách của họ.</p>
+        <p>Bạn có thể từ chối hoặc xóa cookie trong trình duyệt, dùng tiện ích chặn theo dõi, hoặc liên hệ chúng tôi để yêu cầu ngừng dùng dữ liệu của bạn cho mục đích này. Ngoài ra, khi hiển thị mã QR, trình duyệt của bạn tải hình ảnh từ dịch vụ qr.sepay.vn nên địa chỉ IP của bạn được gửi tới bên đó theo chính sách của họ. Khi biểu mẫu đăng ký hoặc đặt hàng hiển thị, trình duyệt của bạn gọi tới dịch vụ tra địa chỉ IP công khai (Cloudflare, dự phòng ipify) để chúng tôi ghi nhận đúng IP của bạn; các bên này nhận địa chỉ IP của bạn theo chính sách của họ.</p>
       </Sec>
 
       <Sec n={6} title="Chia sẻ dữ liệu và bên xử lý">

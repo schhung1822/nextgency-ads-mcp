@@ -8,7 +8,7 @@
  * Máy chủ gửi thêm cùng sự kiện qua Meta Conversions API với cùng event_id để không mất sự kiện khi khách đóng trang.
  */
 import { SITE } from "@/lib/site";
-import { purchaseEventId, registrationEventId, type MetaBrowserIds } from "@/lib/tracking";
+import { purchaseEventId, registrationEventId, type MetaBrowserIds, type VisitTracking } from "@/lib/tracking";
 
 type TrackWindow = Window & {
   dataLayer?: Record<string, unknown>[];
@@ -107,4 +107,76 @@ export function getMetaBrowserIds(): MetaBrowserIds {
     }
   }
   return { ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) };
+}
+
+/* ------------------------------------------------------------------ IP của khách */
+
+// Dịch vụ trả về IP công khai của chính trình duyệt gọi tới (đều cho phép gọi chéo tên miền). Thử lần lượt.
+const IP_PROBES: ReadonlyArray<{ url: string; pick: (body: string) => string | undefined }> = [
+  { url: "https://www.cloudflare.com/cdn-cgi/trace", pick: (body) => body.match(/^ip=(.+)$/m)?.[1] },
+  { url: "https://api.ipify.org?format=text", pick: (body) => body },
+];
+const IP_PROBE_TIMEOUT_MS = 4000;
+const IP_SHAPE_RE = /^[0-9a-fA-F:.]{7,45}$/;
+
+async function probeIp(url: string, pick: (body: string) => string | undefined): Promise<string | undefined> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), IP_PROBE_TIMEOUT_MS);
+  try {
+    // Không gửi cookie hay địa chỉ trang cho dịch vụ tra IP.
+    const res = await fetch(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: ctrl.signal });
+    if (!res.ok) return undefined;
+    const ip = pick(await res.text())?.trim();
+    return ip && IP_SHAPE_RE.test(ip) ? ip : undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let browserIp: Promise<string | undefined> | undefined;
+
+/**
+ * Trình duyệt tự tra IP công khai của mình. Máy chủ chạy sau proxy nên không phải lúc nào cũng thấy IP thật
+ * của khách (xem lib/client-ip.ts) — khi đó dùng giá trị này. Gọi nhiều lần chỉ tra một lần; không bao giờ throw.
+ * Bị chặn (tiện ích chặn quảng cáo, mất mạng) thì trả undefined.
+ */
+export function lookupBrowserIp(): Promise<string | undefined> {
+  if (typeof window === "undefined") return Promise.resolve(undefined);
+  return (browserIp ??= (async () => {
+    for (const probe of IP_PROBES) {
+      try {
+        const ip = await probeIp(probe.url, probe.pick);
+        if (ip) return ip;
+      } catch {
+        /* thử dịch vụ kế tiếp */
+      }
+    }
+    browserIp = undefined; // chưa tra được — lần gọi sau thử lại
+    return undefined;
+  })());
+}
+
+/**
+ * Gom dấu vết lượt truy cập để gửi kèm form: _fbp/_fbc, IP, địa chỉ trang hiện tại (kèm utm/fbclid), trang đưa khách tới.
+ * Nên gọi lookupBrowserIp() ngay khi form hiện ra để lúc gửi đã có sẵn IP; ở đây chỉ chờ thêm tối đa `waitMs`.
+ */
+export async function getVisitTracking(waitMs = 1000): Promise<VisitTracking> {
+  const ip = await Promise.race([
+    lookupBrowserIp(),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), waitMs)),
+  ]);
+  let pageUrl: string | undefined;
+  let referrer: string | undefined;
+  try {
+    pageUrl = location.href;
+    referrer = document.referrer || undefined;
+  } catch {
+    /* bỏ qua */
+  }
+  return {
+    ...getMetaBrowserIds(),
+    ...(ip ? { ip } : {}),
+    ...(pageUrl ? { pageUrl } : {}),
+    ...(referrer ? { referrer } : {}),
+  };
 }

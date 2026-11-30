@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import StarBorder from "@/components/react-bits/StarBorder";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { getMetaBrowserIds, trackRegistrationComplete } from "@/lib/analytics-client";
+import { getVisitTracking, lookupBrowserIp, trackRegistrationComplete } from "@/lib/analytics-client";
 import { consultInputSchema } from "@/lib/consult-schema";
 import { ADS_RUNNER_OPTIONS, AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
 import { ADS_MCP, telHref, zaloHref } from "@/lib/site";
@@ -185,6 +185,11 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
   const [adsRunner, setAdsRunner] = useState("");
   const [adBudget, setAdBudget] = useState("");
 
+  // Tra IP công khai của khách ngay khi form hiện ra, để lúc bấm gửi đã có sẵn (máy chủ không tự thấy được IP thật).
+  useEffect(() => {
+    void lookupBrowserIp();
+  }, []);
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const raw = Object.fromEntries(new FormData(e.currentTarget).entries());
@@ -204,8 +209,9 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
       const res = await fetch("/api/consult", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // tracking: _fbp/_fbc của Meta Pixel để máy chủ báo sự kiện đăng ký qua Conversions API đúng người xem quảng cáo
-        body: JSON.stringify({ ...raw, tracking: getMetaBrowserIds() }),
+        // tracking: _fbp/_fbc của Meta Pixel, IP, địa chỉ trang (kèm utm/fbclid) — máy chủ ghi vào bảng đăng ký
+        // và báo sự kiện đăng ký qua Conversions API đúng người xem quảng cáo
+        body: JSON.stringify({ ...raw, tracking: await getVisitTracking() }),
       });
       const data = (await res.json()) as { ref?: string; error?: string; fieldErrors?: Record<string, string> };
       if (!res.ok || !data.ref) {

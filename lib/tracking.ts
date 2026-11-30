@@ -28,6 +28,12 @@ export const purchaseEventId = (code: string) => `purchase_${code}`;
 /** Định danh trình duyệt do Meta Pixel tạo (cookie _fbp / _fbc) — giúp Meta khớp sự kiện với quảng cáo. */
 export type MetaBrowserIds = { fbp?: string; fbc?: string };
 
+/**
+ * Dấu vết lượt truy cập mà trình duyệt gửi kèm form (khối `tracking` trong body): định danh Meta, IP công khai
+ * do trình duyệt tự tra, địa chỉ trang đang mở (kèm utm/fbclid) và trang đưa khách tới. Máy chủ lọc lại trước khi dùng.
+ */
+export type VisitTracking = MetaBrowserIds & { ip?: string; pageUrl?: string; referrer?: string };
+
 const FBP_RE = /^fb\.\d\.\d{10,13}\.\d{1,20}$/;
 const FBC_RE = /^fb\.\d\.\d{10,13}\.[\w-]{1,300}$/;
 
