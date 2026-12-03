@@ -1,27 +1,29 @@
 import Image from "next/image";
-import { HandshakeIcon, MapPinnedIcon, PenLineIcon, PlaneIcon, SparklesIcon, UserRoundIcon, type LucideIcon } from "lucide-react";
+import { ImageIcon, ImagesIcon, PenLineIcon, PlaneIcon, SmartphoneIcon, SparklesIcon, UserRoundIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ShotDef = { src: string | null; bg: string; icon: LucideIcon };
 
 /**
- * Ảnh minh hoạ dùng trong khung chat mô phỏng và các mockup bài đăng.
- * Muốn dùng ảnh thật: chép ảnh vào public/landing/ rồi điền `src` (ví dụ "/landing/owner.jpg").
+ * Ảnh dùng trong các khung điện thoại và thẻ video của phần "Mỗi tuần".
+ * Ảnh nằm trong public/img/, là ảnh chụp màn hình điện thoại (1080×2400).
  * Để `src: null` thì hiển thị nền gradient minh hoạ.
  */
 export const SHOTS = {
-  /** Chị chủ cầm sản phẩm tư vấn (video thắng) */
-  owner: { src: null, bg: "linear-gradient(160deg,#9ed6ff 0%,#5e5cf0 55%,#17135c 100%)", icon: UserRoundIcon },
+  /** Màn hình Reels trên Facebook */
+  reel: { src: "/img/reel-fb.jpg", bg: "linear-gradient(160deg,#9ed6ff 0%,#5e5cf0 55%,#17135c 100%)", icon: SmartphoneIcon },
+  /** Bài viết nhiều ảnh */
+  multiPhoto: { src: "/img/bai-viet-nhieu-anh.jpg", bg: "linear-gradient(160deg,#e9d5ff 0%,#a78bfa 55%,#4c1d95 100%)", icon: ImagesIcon },
+  /** Bài viết ảnh một tấm */
+  singlePhoto: { src: "/img/anh-1-tam.jpg", bg: "linear-gradient(160deg,#99f6e4 0%,#14b8a6 50%,#134e4a 100%)", icon: ImageIcon },
+  /** Chị chủ tư vấn (video thắng) */
+  owner: { src: "/img/chu-tu-van.jpg", bg: "linear-gradient(160deg,#9ed6ff 0%,#5e5cf0 55%,#17135c 100%)", icon: UserRoundIcon },
   /** Vlog đi Hàn */
-  vlog: { src: null, bg: "linear-gradient(160deg,#bfdbfe 0%,#60a5fa 50%,#1e3a8a 100%)", icon: PlaneIcon },
-  /** Giới thiệu spa / phòng VIP */
-  spa: { src: null, bg: "linear-gradient(160deg,#f5f5f4 0%,#d6d3d1 50%,#a8a29e 100%)", icon: SparklesIcon },
-  /** Đối tác Hàn Quốc */
-  partner: { src: null, bg: "linear-gradient(160deg,#e9d5ff 0%,#a78bfa 55%,#4c1d95 100%)", icon: HandshakeIcon },
-  /** Video ngang chuyến công tác */
-  trip: { src: null, bg: "linear-gradient(160deg,#99f6e4 0%,#14b8a6 50%,#134e4a 100%)", icon: MapPinnedIcon },
+  vlog: { src: "/img/vlog-han.jpg", bg: "linear-gradient(160deg,#bfdbfe 0%,#60a5fa 50%,#1e3a8a 100%)", icon: PlaneIcon },
   /** Ký hợp tác */
-  signing: { src: null, bg: "linear-gradient(160deg,#fecaca 0%,#f87171 50%,#7f1d1d 100%)", icon: PenLineIcon },
+  signing: { src: "/img/ky-hop-dong.jpg", bg: "linear-gradient(160deg,#fecaca 0%,#f87171 50%,#7f1d1d 100%)", icon: PenLineIcon },
+  /** Giới thiệu spa */
+  spa: { src: "/img/gioi-thieu-spa.jpg", bg: "linear-gradient(160deg,#f5f5f4 0%,#d6d3d1 50%,#a8a29e 100%)", icon: SparklesIcon },
 } satisfies Record<string, ShotDef>;
 
 export type ShotName = keyof typeof SHOTS;

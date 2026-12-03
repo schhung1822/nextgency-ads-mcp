@@ -295,28 +295,8 @@ export function Team({ t }: T) {
 
 function Phone({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("relative aspect-[9/17.5] w-full overflow-hidden rounded-[30px] border-[6px] border-navy shadow-lg shadow-navy/10", className)}>
+    <div className={cn("relative aspect-[9/20] w-full overflow-hidden rounded-[30px] border-[6px] border-navy shadow-lg shadow-navy/10", className)}>
       {children}
-    </div>
-  );
-}
-
-function PostHead({ brand, sponsored }: { brand: string; sponsored: string }) {
-  return (
-    <div className="flex items-center gap-[7px] px-2.5">
-      <span className="bg-brand-button size-[26px] shrink-0 rounded-full" />
-      <span className="flex flex-col">
-        <span className="text-[11px] font-bold">{brand}</span>
-        <span className="text-[9px] text-[#65676B]">{sponsored}</span>
-      </span>
-    </div>
-  );
-}
-
-function PostActions({ actions }: { actions: string[] }) {
-  return (
-    <div className="mx-2.5 flex justify-around border-t border-[#E4E6EB] pt-[7px] text-[9px] font-semibold text-[#65676B]">
-      {actions.map((a) => <span key={a}>{a}</span>)}
     </div>
   );
 }
@@ -346,32 +326,7 @@ export function Weekly({ t }: T) {
                   <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">{f.reels.badge}</span>
                 </div>
                 <Phone className="border-iris shadow-iris/25">
-                  <Shot name="owner" icon sizes="250px" />
-                  <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.4)_0%,rgba(0,0,0,0)_16%,rgba(0,0,0,0)_52%,rgba(0,0,0,.8)_100%)]" />
-                  <span className="absolute top-3 left-3 text-[15px] font-bold text-white">{f.reels.tag}</span>
-                  <div className="absolute right-2.5 bottom-24 flex flex-col items-center gap-3 text-[10px] text-white" aria-hidden>
-                    <span className="flex flex-col items-center gap-0.5">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M7 10v11M3 10h4v11H3zM7 10l4-8a3 3 0 0 1 3 3v4h5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.6 21H7" /></svg>
-                      1,2k
-                    </span>
-                    <span className="flex flex-col items-center gap-0.5">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z" /></svg>
-                      86
-                    </span>
-                    <span className="flex flex-col items-center gap-0.5">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M14 5l7 7-7 7v-4c-6 0-9 2-11 5 1-6 4-10 11-11z" /></svg>
-                      40
-                    </span>
-                  </div>
-                  <div className="absolute right-11 bottom-[52px] left-3 flex flex-col gap-[5px] text-white">
-                    <span className="flex items-center gap-1.5 text-xs font-bold">
-                      <span className="size-5 shrink-0 rounded-full bg-white/80" />
-                      {f.brand}
-                    </span>
-                    <span className="text-[10px] opacity-85">{f.sponsored}</span>
-                    <span className="text-[11px] leading-[1.35]">{f.reels.caption}</span>
-                  </div>
-                  <div className="absolute right-2.5 bottom-3 left-2.5 flex h-[30px] items-center justify-center rounded-lg bg-white/20 text-xs font-semibold text-white">{f.send}</div>
+                  <Shot name="reel" icon sizes="250px" />
                 </Phone>
                 <span className="font-semibold text-navy">{f.reels.label}</span>
               </div>
@@ -382,56 +337,22 @@ export function Weekly({ t }: T) {
                   <span className="text-2xl font-black text-navy">{f.carousel.n}</span>
                   <span className="rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-navy">{f.carousel.badge}</span>
                 </div>
-                <Phone className="bg-[#F0F2F5]">
-                  <div className="absolute inset-0 flex flex-col justify-center gap-2 py-3 text-[#050505]">
-                    <div className="flex flex-col gap-2 bg-white py-2.5">
-                      <PostHead brand={f.brand} sponsored={f.sponsored} />
-                      <span className="px-2.5 text-[10px] leading-[1.35]">{f.carousel.caption}</span>
-                      <div className="flex gap-1.5 overflow-hidden pl-2.5">
-                        {(["partner", "spa"] as const).map((shot, i) => (
-                          <div key={shot} className="flex-[0_0_72%] overflow-hidden rounded-lg border border-[#E4E6EB]">
-                            <div className="relative aspect-square w-full"><Shot name={shot} icon sizes="170px" /></div>
-                            <div className="flex flex-col gap-[5px] p-1.5">
-                              <span className="text-[10px] font-bold">{f.carousel.cards[i]}</span>
-                              <span className="flex h-5 items-center justify-center rounded-[5px] bg-[#E4E6EB] text-[9px] font-semibold">{i === 0 ? f.send : ""}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <PostActions actions={f.actions} />
-                    </div>
-                  </div>
+                <Phone>
+                  <Shot name="multiPhoto" icon sizes="250px" />
                 </Phone>
                 <span className="font-semibold text-navy">{f.carousel.label}</span>
               </div>
 
-              {/* C. Video ngang */}
+              {/* C. Ảnh một tấm */}
               <div className="flex w-full max-w-[250px] flex-col gap-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-2xl font-black text-muted-foreground">{f.landscape.n}</span>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-700">{f.landscape.badge}</span>
+                  <span className="text-2xl font-black text-muted-foreground">{f.single.n}</span>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-700">{f.single.badge}</span>
                 </div>
-                <Phone className="bg-[#F0F2F5] opacity-80">
-                  <div className="absolute inset-0 flex flex-col justify-center text-[#050505]">
-                    <div className="flex flex-col gap-2 bg-white py-2.5">
-                      <PostHead brand={f.brand} sponsored={f.sponsored} />
-                      <span className="px-2.5 text-[10px] leading-[1.35]">{f.landscape.caption}</span>
-                      <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-[#1C1E21]">
-                        <Shot name="trip" sizes="240px" />
-                        <span className="relative flex size-[34px] items-center justify-center rounded-full bg-white/85">
-                          <PlayGlyph className="size-3.5 text-[#1C1E21]" />
-                        </span>
-                        <span className="absolute right-1.5 bottom-[5px] rounded bg-black/60 px-[5px] py-px text-[9px] text-white">2:14</span>
-                      </div>
-                      <div className="flex justify-between px-2.5 text-[9px] text-[#65676B]">
-                        <span>{f.landscape.likes}</span>
-                        <span>{f.landscape.comments}</span>
-                      </div>
-                      <PostActions actions={f.actions} />
-                    </div>
-                  </div>
+                <Phone className="opacity-80">
+                  <Shot name="singlePhoto" icon sizes="250px" />
                 </Phone>
-                <span className="font-semibold text-muted-foreground">{f.landscape.label}</span>
+                <span className="font-semibold text-muted-foreground">{f.single.label}</span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t pt-5">
