@@ -33,7 +33,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function buildPayload(kind: Kind, order: Order, tx?: PaidTx) {
   const global = isGlobalOrder(order);
-  // Đơn VND: số tiền là đồng (như trước đây). Đơn USD: số tiền theo đô la (79 = $79), không phải cent, cho dễ dùng trong email.
+  // Đơn VND: số tiền là đồng (như trước đây). Đơn USD: số tiền theo đô la (199 = $199), không phải cent, cho dễ dùng trong email.
   const major = (minor: number) => (global ? minor / 100 : minor);
   const base = SITE.url.replace(/\/$/, "");
   return {

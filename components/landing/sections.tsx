@@ -2,24 +2,23 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRightIcon,
-  BellRingIcon,
   BotIcon,
   CheckIcon,
+  CirclePlayIcon,
   CircleDollarSignIcon,
-  HandshakeIcon,
+  DatabaseBackupIcon,
   HeadsetIcon,
-  KeyRoundIcon,
   LayersIcon,
   LightbulbIcon,
   MegaphoneIcon,
   MessageCircleQuestionIcon,
   MessageSquareTextIcon,
+  PackageIcon,
   ScanSearchIcon,
   SendIcon,
   ServerIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
-  SlidersHorizontalIcon,
   SparklesIcon,
   StoreIcon,
   TerminalIcon,
@@ -43,6 +42,7 @@ import { AnimatedHeading, HeroAurora, HeroTitle, PlatformMarquee, ShinyBadgeText
 import { HeroChat } from "./hero-chat";
 import { PlayGlyph, Shot, type ShotName } from "./media";
 import { Reveal } from "./reveal";
+import { FeatureScene, McpCompare, McpFlow, PersonaScene, UseCaseScene } from "./visuals";
 import { Rich } from "./rich";
 
 type T = { t: LandingDict };
@@ -452,8 +452,6 @@ export function Weekly({ t }: T) {
 
 /* ----------------------------------------------------------------- đối tượng */
 
-const PERSONA_ICONS = [UserRoundIcon, UsersRoundIcon, HandshakeIcon];
-
 export function Personas({ t }: T) {
   const p = t.personas;
   return (
@@ -461,18 +459,17 @@ export function Personas({ t }: T) {
       <Container>
         <SectionHead eyebrow={p.eyebrow} title={p.title} accent={p.accent} />
         <div className="grid gap-5 md:grid-cols-3">
-          {p.items.map((it, i) => {
-            const Icon = PERSONA_ICONS[i] ?? UserRoundIcon;
-            return (
-              <Reveal key={it.title} delay={i * 90} className="h-full">
-                <div className="h-full rounded-2xl border bg-card p-6">
-                  <span className="bg-brand-button mb-4 grid size-12 place-items-center rounded-xl text-white shadow-md shadow-iris/30"><Icon className="size-6" /></span>
+          {p.items.map((it, i) => (
+            <Reveal key={it.title} delay={i * 90} className="h-full">
+              <div className="grid h-full content-start gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+                <PersonaScene i={i} />
+                <div className="px-1 pb-1">
                   <h3 className="text-lg font-semibold text-navy">{it.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{it.body}</p>
+                  <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{it.body}</p>
                 </div>
-              </Reveal>
-            );
-          })}
+              </div>
+            </Reveal>
+          ))}
         </div>
       </Container>
     </section>
@@ -485,51 +482,10 @@ export function Explainer({ t }: T) {
   const m = t.mcp;
   return (
     <section id="mcp-la-gi" className="scroll-mt-16 bg-brand-soft py-20 sm:py-28">
-      <Container className="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
-        <Reveal>
-          <p className="mb-3 font-archivo text-xs font-semibold tracking-[0.2em] text-iris uppercase">{m.eyebrow}</p>
-          <AnimatedHeading title={m.title} accent={m.accent} align="left" className="lg:text-4xl" />
-          <p className="mt-5 text-base leading-relaxed text-navy/90 sm:text-lg"><Rich text={m.lead} /></p>
-          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{m.aside}</p>
-
-          <div className="mt-6 grid gap-3 text-sm">
-            <div className="rounded-xl border bg-white p-3.5">
-              <p className="mb-2 font-semibold text-navy">{m.aiLabel}</p>
-              <div className="flex flex-wrap gap-1.5">{m.ais.map((a) => <Chip key={a}>{a}</Chip>)}</div>
-            </div>
-            <div className="bg-brand-button rounded-xl p-px shadow-md shadow-iris/20">
-              <div className="rounded-[11px] bg-haze p-3.5 text-center">
-                <p className="font-bold text-navy">{m.link}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{m.linkSub}</p>
-              </div>
-            </div>
-            <div className="grid gap-2.5 rounded-xl border bg-white p-3.5">
-              {m.groups.map((g) => (
-                <div key={g.label}>
-                  <p className="mb-1.5 font-semibold text-navy">{g.label}</p>
-                  <div className="flex flex-wrap gap-1.5">{g.items.map((it) => <Chip key={it}>{it}</Chip>)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal delay={120}>
-          <div className="overflow-hidden rounded-3xl border bg-white shadow-sm">
-            <div className="grid grid-cols-[0.8fr_1fr_1.2fr] bg-navy text-xs font-semibold text-white sm:text-sm">
-              <span className="p-3 sm:p-4" />
-              <span className="p-3 text-white/70 sm:p-4">{m.cmpHead[0]}</span>
-              <span className="bg-brand-button p-3 sm:p-4">{m.cmpHead[1]}</span>
-            </div>
-            {m.rows.map((row) => (
-              <div key={row.label} className="grid grid-cols-[0.8fr_1fr_1.2fr] border-t text-[13px] leading-relaxed sm:text-sm">
-                <span className="p-3 font-semibold text-navy sm:p-4">{row.label}</span>
-                <span className="p-3 text-muted-foreground sm:p-4">{row.plain}</span>
-                <span className="bg-secondary/50 p-3 text-navy/90 sm:p-4">{row.mcp}</span>
-              </div>
-            ))}
-          </div>
-        </Reveal>
+      <Container>
+        <SectionHead eyebrow={m.eyebrow} title={m.title} accent={m.accent} description={<Rich text={m.lead} />} />
+        <Reveal><McpFlow m={m} /></Reveal>
+        <Reveal className="mt-6"><McpCompare m={m} /></Reveal>
       </Container>
     </section>
   );
@@ -550,13 +506,14 @@ export function UseCases({ t }: T) {
             const Icon = USE_ICONS[i] ?? StoreIcon;
             return (
               <Reveal key={it.who} delay={(i % 2) * 90} className="h-full">
-                <div className="h-full rounded-2xl border bg-card p-5 sm:p-6">
-                  <p className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-iris">
+                <div className="grid h-full content-start gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+                  <p className="flex items-center gap-2.5 text-sm font-semibold text-iris">
                     <span className="grid size-9 place-items-center rounded-lg bg-secondary"><Icon className="size-[18px]" /></span>
                     {it.who}
                   </p>
-                  <blockquote className="rounded-xl border-l-4 border-iris bg-secondary/60 p-3.5 text-[15px] leading-relaxed font-medium text-navy">“{it.q}”</blockquote>
-                  <p className="mt-3 flex gap-2.5 text-[15px] leading-relaxed text-muted-foreground">
+                  <blockquote className="rounded-xl rounded-tl-sm border-l-4 border-iris bg-secondary/60 p-3 text-[15px] leading-snug font-medium text-navy">“{it.q}”</blockquote>
+                  <UseCaseScene i={i} tags={it.tags} />
+                  <p className="flex gap-2.5 text-[15px] leading-snug text-muted-foreground">
                     <BotIcon className="mt-0.5 size-5 shrink-0 text-violet" /> {it.a}
                   </p>
                 </div>
@@ -628,8 +585,6 @@ export function Paths({ t }: T) {
 
 /* ----------------------------------------------------------------- features */
 
-const FEATURE_ICONS = [LayersIcon, KeyRoundIcon, SlidersHorizontalIcon, ScanSearchIcon, BellRingIcon, ServerIcon];
-
 export function Features({ t }: T) {
   const f = t.features;
   return (
@@ -637,20 +592,15 @@ export function Features({ t }: T) {
       <Container>
         <SectionHead eyebrow={f.eyebrow} title={f.title} accent={f.accent} description={f.lead} />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {f.items.map((it, i) => {
-            const Icon = FEATURE_ICONS[i] ?? LayersIcon;
-            return (
-              <Reveal key={it.title} delay={(i % 3) * 90} className="h-full">
-                <SpotlightCard theme="light" className="group h-full rounded-2xl border bg-card p-5 transition-transform duration-300 hover:-translate-y-1">
-                  <span className="bg-brand-button mb-4 grid size-11 place-items-center rounded-xl text-white shadow-md shadow-iris/30">
-                    <Icon className="size-5" />
-                  </span>
-                  <h3 className="text-lg leading-snug font-semibold text-navy">{it.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{it.body}</p>
-                </SpotlightCard>
-              </Reveal>
-            );
-          })}
+          {f.items.map((it, i) => (
+            <Reveal key={it.title} delay={(i % 3) * 90} className="h-full">
+              <SpotlightCard theme="light" className="group h-full rounded-2xl border bg-card p-4 transition-transform duration-300 hover:-translate-y-1">
+                <FeatureScene i={i} />
+                <h3 className="mt-4 text-lg leading-snug font-semibold text-navy">{it.title}</h3>
+                <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{it.body}</p>
+              </SpotlightCard>
+            </Reveal>
+          ))}
         </div>
         <Reveal className="mt-10 text-center text-sm text-muted-foreground [&_strong]:text-navy">
           <Rich text={f.worksWith} />
@@ -672,7 +622,6 @@ export function SkillSection({ t }: T) {
           <p className="mb-3 font-archivo text-xs font-semibold tracking-[0.2em] text-sky uppercase">{s.eyebrow}</p>
           <AnimatedHeading title={s.title} accent={s.accent} dark align="left" className="lg:text-4xl" />
           <p className="mt-4 text-base leading-relaxed text-white/75 sm:text-lg">{s.body}</p>
-          <p className="mt-4 text-sm leading-relaxed text-white/60">{s.note}</p>
         </Reveal>
         <Reveal delay={120}>
           <Card className="p-2 text-navy ring-white/20">
@@ -681,11 +630,13 @@ export function SkillSection({ t }: T) {
               <CardDescription>{s.cardSub}</CardDescription>
             </CardHeader>
             <CardContent className="p-4 sm:p-6 sm:pt-2">
-              <ol className="grid gap-4">
+              {/* Các bước sáng lên lần lượt như đang chạy qua quy trình */}
+              <ol className="relative grid gap-2">
+                <span aria-hidden className="absolute top-6 bottom-6 left-[1.6rem] w-px bg-iris/20" />
                 {s.steps.map((step, i) => (
-                  <li key={step} className="flex items-start gap-4">
-                    <span className="bg-brand-button grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white">{i + 1}</span>
-                    <span className="pt-1 text-[15px] leading-relaxed text-navy/90">{step}</span>
+                  <li key={step} style={{ animationDelay: `${i * 2}s` }} className="anim-step relative flex items-center gap-4 rounded-xl p-2.5">
+                    <span style={{ animationDelay: `${i * 2}s` }} className="anim-step-badge bg-brand-button relative z-10 grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white">{i + 1}</span>
+                    <span className="text-[15px] leading-snug font-medium text-navy/90">{step}</span>
                   </li>
                 ))}
               </ol>
@@ -700,6 +651,7 @@ export function SkillSection({ t }: T) {
 /* -------------------------------------------------------------------- setup */
 
 const SETUP_ICONS = [ServerIcon, TerminalIcon, BotIcon, MessageCircleQuestionIcon];
+const SUPPORT_ICONS = [ServerIcon, LayersIcon, BotIcon, MessageCircleQuestionIcon];
 
 export function Setup({ t }: T) {
   const s = t.setup;
@@ -714,9 +666,14 @@ export function Setup({ t }: T) {
               <Reveal key={step.title} delay={i * 90}>
                 <li className="relative h-full rounded-2xl border bg-card p-5">
                   <span className="absolute top-4 right-4 font-archivo text-4xl font-black text-iris/10">0{i + 1}</span>
-                  <span className="mb-4 grid size-10 place-items-center rounded-xl bg-secondary text-iris"><Icon className="size-5" /></span>
+                  <span className="mb-4 grid size-12 place-items-center rounded-xl bg-secondary text-iris"><Icon className="size-6" /></span>
                   <h3 className="font-semibold text-navy">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                  <p className="mt-1 text-sm leading-snug text-muted-foreground">{step.body}</p>
+                  {i < s.steps.length - 1 && (
+                    <span aria-hidden className="absolute top-1/2 -right-[1.4rem] z-10 hidden size-7 -translate-y-1/2 place-items-center rounded-full bg-white text-iris shadow-md ring-1 ring-iris/15 lg:grid">
+                      <ArrowRightIcon className="nudge-x size-4" />
+                    </span>
+                  )}
                 </li>
               </Reveal>
             );
@@ -725,14 +682,21 @@ export function Setup({ t }: T) {
 
         <Reveal className="mt-8">
           <div className="bg-brand-hero relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-10">
-            <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_1fr]">
+            <div className="grid items-center gap-8 lg:grid-cols-[1fr_1.2fr]">
               <div>
                 <Badge className="mb-4 h-6 border border-white/20 bg-white/10 text-white"><HeadsetIcon /> {s.support.badge}</Badge>
                 <h3 className="text-balance text-2xl font-bold sm:text-3xl">{s.support.title}</h3>
-                <p className="mt-3 text-white/70">{s.support.body}</p>
               </div>
-              <ul className="grid gap-3 text-sm text-white/90 sm:text-base">
-                {s.support.items.map((item) => <Tick key={item} dark>{item}</Tick>)}
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {s.support.items.map((item, i) => {
+                  const Icon = SUPPORT_ICONS[i] ?? ServerIcon;
+                  return (
+                    <li key={item} className="flex items-center gap-3 rounded-xl bg-white/10 p-3 text-sm leading-snug text-white/90 ring-1 ring-white/10">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/15 text-sky"><Icon className="size-[18px]" /></span>
+                      {item}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -801,6 +765,8 @@ export function Fit({ t }: T) {
 
 /* ------------------------------------------------------------------ pricing */
 
+const INCLUDE_ICONS = [PackageIcon, CirclePlayIcon, SparklesIcon, DatabaseBackupIcon, HeadsetIcon];
+
 export function Pricing({ t }: T) {
   const p = t.pricing;
   return (
@@ -825,7 +791,17 @@ export function Pricing({ t }: T) {
                 <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheckIcon className="size-3.5 text-azure" /> {p.secure}</p>
               </div>
               <div className="p-8 sm:p-10">
-                <ul className="grid gap-3.5 text-[15px]">{p.includes.map((item) => <Tick key={item}>{item}</Tick>)}</ul>
+                <ul className="grid gap-3 text-[15px]">
+                  {p.includes.map((item, i) => {
+                    const Icon = INCLUDE_ICONS[i] ?? CheckIcon;
+                    return (
+                      <li key={item} className="flex items-center gap-3">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-iris"><Icon className="size-[18px]" /></span>
+                        <span className="leading-snug font-medium">{item}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             </div>
             <div className="grid gap-3 border-t bg-muted/60 p-6 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2 sm:p-8 [&_strong]:text-navy">

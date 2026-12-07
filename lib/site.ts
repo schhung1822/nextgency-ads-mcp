@@ -8,7 +8,7 @@ export const SITE = {
   tagline: "Đội quảng cáo AI cho chủ doanh nghiệp và người chạy Ads",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://nextgency.vn",
   // Giá bán (VND). Server luôn dùng giá này để tạo đơn — client không gửi giá lên.
-  price: 1_999_000,
+  price: 3_990_000,
   // Để trống = không hiển thị giá gạch ngang. Chỉ đặt khi bạn thực sự có giá niêm yết cao hơn.
   compareAtPrice: null as number | null,
   // Giá gói Ads AI (Nextgency vận hành giúp), VND / tháng. Để null = hiển thị "Báo giá theo nhu cầu".
@@ -77,7 +77,7 @@ export const POLICIES = [
 
 /* ---------------------------------------------------------------- bản quốc tế */
 
-/** Tiền tệ của đơn hàng. VND: đồng. USD: lưu theo cent (7900 = $79.00) để không dính số thực. */
+/** Tiền tệ của đơn hàng. VND: đồng. USD: lưu theo cent (19900 = $199.00) để không dính số thực. */
 export type Currency = "VND" | "USD";
 
 /** Định dạng số tiền theo đơn vị nhỏ nhất của từng loại tiền (VND: đồng, USD: cent). */
@@ -98,13 +98,13 @@ const positive = (raw: string | undefined, fallback: number) => {
 
 /**
  * Trang landing quốc tế (/global): tiếng Anh, thanh toán PayPal, giá USD.
- * Giá lấy từ biến môi trường NEXT_PUBLIC_GLOBAL_PRICE_USD (đơn vị: đô la, mặc định 79). Server luôn dùng giá này
+ * Giá lấy từ biến môi trường NEXT_PUBLIC_GLOBAL_PRICE_USD (đơn vị: đô la, mặc định 199). Server luôn dùng giá này
  * để tạo đơn — client không gửi giá lên.
  */
 export const GLOBAL = {
   path: "/global",
   currency: "USD" as const,
-  priceUsd: positive(process.env.NEXT_PUBLIC_GLOBAL_PRICE_USD, 79),
+  priceUsd: positive(process.env.NEXT_PUBLIC_GLOBAL_PRICE_USD, 199),
   // Email hỗ trợ cho khách quốc tế; trống thì dùng email chung của site.
   contactEmail: process.env.NEXT_PUBLIC_GLOBAL_CONTACT_EMAIL || process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
 };
