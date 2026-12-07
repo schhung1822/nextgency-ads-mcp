@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ConsentBar } from "@/components/global/consent-bar";
 import { LandingPage } from "@/components/landing/landing-page";
 import { getLanding } from "@/lib/landing";
 
@@ -16,5 +17,10 @@ export const metadata: Metadata = {
 };
 
 export default function EnglishHome() {
-  return <LandingPage locale="en" />;
+  return (
+    <>
+      <LandingPage locale="en" />
+      <ConsentBar />
+    </>
+  );
 }

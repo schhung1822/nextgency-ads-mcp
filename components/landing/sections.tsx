@@ -28,7 +28,9 @@ import {
   VideoIcon,
   XIcon,
 } from "lucide-react";
-import { BuyStarButton } from "@/components/checkout/checkout";
+import { BuyStarButton, PAYPAL_CHECKOUT_ID } from "@/components/checkout/checkout";
+import { GlobalCheckout } from "@/components/global/checkout";
+import { CookieSettingsButton } from "@/components/global/cookie-settings-button";
 import SpotlightCard from "@/components/react-bits/SpotlightCard";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -779,7 +781,7 @@ export function Pricing({ t }: T) {
             <div className="grid sm:grid-cols-[1fr_1.1fr]">
               <div className="flex flex-col justify-center gap-2 bg-secondary p-8 text-center sm:p-10">
                 <p className="font-archivo text-xs font-semibold tracking-[0.2em] text-iris uppercase">{p.label}</p>
-                {SITE.compareAtPrice && <p className="font-archivo text-lg text-muted-foreground line-through">{formatVnd(SITE.compareAtPrice, t.locale)}</p>}
+                {SITE.compareAtPrice && t.locale === "vi" && <p className="font-archivo text-lg text-muted-foreground line-through">{formatVnd(SITE.compareAtPrice, t.locale)}</p>}
                 <p className="text-brand-gradient-dark font-archivo text-5xl font-black tracking-tight tabular-nums sm:text-6xl">{t.price}</p>
                 <p className="text-sm text-muted-foreground">{p.included}</p>
                 <div className="mt-5 flex justify-center">
@@ -809,6 +811,13 @@ export function Pricing({ t }: T) {
             </div>
           </div>
         </Reveal>
+        {t.locale === "en" && (
+          <Reveal className="mx-auto mt-8 max-w-[960px]">
+            <div id={PAYPAL_CHECKOUT_ID} className="scroll-mt-24">
+              <GlobalCheckout />
+            </div>
+          </Reveal>
+        )}
       </Container>
     </section>
   );
@@ -884,8 +893,9 @@ export function Footer({ locale = "vi" }: { locale?: Locale }) {
         </div>
         <nav aria-label={f.policiesLabel} className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-6 text-sm">
           {f.policies.map((p) => (
-            <Link key={p.href} href={p.href} hrefLang="vi" className="hover:text-white">{p.label}</Link>
+            <Link key={p.href} href={p.href} hrefLang={p.href.startsWith("/global") ? "en" : "vi"} className="hover:text-white">{p.label}</Link>
           ))}
+          {locale === "en" && <CookieSettingsButton className="cursor-pointer text-left hover:text-white" />}
         </nav>
         <div className="mt-6 text-xs leading-relaxed text-white/50">
           {f.policiesNote && <p className="mb-1">{f.policiesNote}</p>}

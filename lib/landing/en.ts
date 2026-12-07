@@ -1,9 +1,11 @@
-import { LEGAL, SITE, formatVnd } from "@/lib/site";
+import { GLOBAL, GLOBAL_POLICIES, GLOBAL_PRICE_CENTS, LEGAL, SITE, formatMoney } from "@/lib/site";
 import type { ChatScenario, GuideTab, Locale } from "./types";
 import type { LandingDict } from "./vi";
 
-const price = formatVnd(SITE.price, "en");
-const ORDER_VALID_DAYS = LEGAL.orderValidDays;
+// /en thanh toán PayPal bằng USD, cùng giá và cùng luồng đặt hàng với trang /global.
+const price = formatMoney(GLOBAL_PRICE_CENTS, "USD");
+const P = GLOBAL.path;
+const SUPPORT_MONTHS = LEGAL.supportMonths;
 // Bản tiếng Anh của LEGAL.workHours — sửa cả hai nếu đổi giờ làm việc.
 const WORK_HOURS = "9am–6pm Vietnam time (GMT+7), Monday to Friday";
 
@@ -43,7 +45,7 @@ export const en: LandingDict = {
     sub: `**${SITE.productName}**: the ready-made kit, with setup support from Nextgency.`,
     buy: "Buy now",
     ctaLearn: "Understand MCP in 30 seconds",
-    trust: ["QR payment, confirmed automatically", "Setup support from Nextgency", "Pay once · free updates"],
+    trust: ["Secure checkout with PayPal or card", "Setup support from Nextgency", "Pay once · free updates"],
     chat: {
       team: "AI ads team",
       status: "Online · Facebook, TikTok, Google",
@@ -384,7 +386,7 @@ export const en: LandingDict = {
     label: "All-in-one",
     included: "Setup support included",
     buy: "Buy now",
-    secure: "QR payment · confirmed automatically",
+    secure: "PayPal or debit/credit card · in US dollars",
     includes: [
       "Private GitHub repo: installer and guides",
       "Installation video walkthrough",
@@ -393,8 +395,8 @@ export const en: LandingDict = {
       "Nextgency helps with setup and connections",
     ],
     notes: [
-      `**Important.** Payment is a bank transfer via VietQR from a Vietnamese bank app — paying from abroad? [Message Nextgency](${SITE.contact.fanpage}) first. You provide your own VPS, domain, AI and Apify accounts, billed separately. Please read “Scope and limitations” to check the product fits your needs.`,
-      "**About GitHub projects.** GitHub projects are non-refundable once you have repo access, because you can view and download the source code. A GitHub account is optional when ordering. See the [payment & refund policy](/policies/chinh-sach-thanh-toan) and [terms of use](/terms) (in Vietnamese).",
+      "**Important.** You provide your own VPS, domain, AI and Apify accounts, billed separately. Please read “Scope and limitations” to check the product fits your needs.",
+      `**Digital product.** You get the source code as soon as you're added to the repo, so purchases are final once access is granted. A GitHub account is optional when ordering. See the [Payment & Refund Policy](${P}/payment-refund-policy) and [Terms of Service](${P}/terms).`,
     ],
   },
 
@@ -406,9 +408,9 @@ export const en: LandingDict = {
       { q: "Will the AI spend my ad money on its own?", a: "In Advanced custom mode you set two-step confirmation, budget caps, bid caps and action limits. Every command the AI runs is logged. Basic mode doesn't apply these caps; you can also tell the AI to analyze only and change nothing." },
       { q: "What is Apify for? Can I use it on its own?", a: "Apify lets the AI pull product, price, review and competitor-ad data from Shopee, TikTok Shop, Lazada, the Facebook Ads Library, Google Maps and YouTube. Since version 1.1.1 you can create an Apify-only MCP. Runs are billed on your own Apify account; some sources such as Shopee may return incomplete data." },
       { q: "Which platforms are supported?", a: "Ads: Meta, TikTok, Google, OpenAI Ads. AI: Claude, ChatGPT, Gemini (CLI, Enterprise), Claude Code. Alerts: Telegram. Personal Gemini web is not supported in the current guide." },
-      { q: "What do I need to prepare?", a: "To buy, you only need your name, phone/Zalo number and email. To run it, you need an Ubuntu 24.04 or Debian 12 VPS, a subdomain, an AI app account, a GitHub account (Nextgency can help you create one) and an Apify account if you want market research. These costs are separate." },
-      { q: "How does payment work, and how fast is activation?", a: `Click Buy now, fill in your details (GitHub username optional), scan the QR code with a Vietnamese bank app and keep the transfer note unchanged. The system confirms automatically; if you entered a GitHub username, the repo invite is sent right away, then Nextgency contacts you on Zalo to schedule setup. Order codes are valid for ${ORDER_VALID_DAYS} days.` },
-      { q: "Can I get a refund?", a: "No. Once you are added to the repo, you can view and download the source code. Details are in the [payment & refund policy](/policies/chinh-sach-thanh-toan) (in Vietnamese)." },
+      { q: "What do I need to prepare?", a: "To buy, you only need your name, email and country. To run it, you need an Ubuntu 24.04 or Debian 12 VPS, a subdomain, an AI app account, a GitHub account (Nextgency can help you create one) and an Apify account if you want market research. These costs are separate." },
+      { q: "How does payment work, and how fast is activation?", a: `Click Buy now, fill in the order form (GitHub username optional) and pay with PayPal or a debit/credit card, in US dollars. Payment is confirmed right away; if you entered a GitHub username, the repo invite is sent automatically, and Nextgency emails you to schedule setup. Setup help by email is included for ${SUPPORT_MONTHS} months.` },
+      { q: "Can I get a refund?", a: "No. Once you are added to the repo, you can view and download the source code. Details are in the [Payment & Refund Policy](/global/payment-refund-policy)." },
     ],
   },
 
@@ -428,21 +430,21 @@ export const en: LandingDict = {
           {
             type: "steps",
             items: [
-              "Click **Buy now** and enter your name, phone/Zalo number and email. The **GitHub account** field is **optional**: if you have one, enter your username (not your email) to get a repo invite right away; if not, leave it blank and Nextgency will help.",
-              "Tick the box confirming you've read the terms of use and the payment & refund policy, then click **Continue to payment**.",
-              "Scan the QR code with your Vietnamese bank app. The amount and transfer note (your order code) are pre-filled — **don't edit the note**.",
-              "The system confirms automatically once the money arrives and shows **Payment successful**. Keep your order code.",
-              `A Nextgency team member will contact you on Zalo (the number you registered) during working hours (${WORK_HOURS}). If you entered a GitHub username, the repo invite is sent automatically — accept it from the GitHub email or notification. Need more help? Message the [Nextgency fanpage](${SITE.contact.fanpage}).`,
+              "Click **Buy now** to jump to the order form, then enter your name, email and country. The **GitHub username** field is **optional**: if you have one, enter it (not your email) to get a repo invite right away; if not, leave it blank and Nextgency will help.",
+              "Tick the boxes confirming you agree to the Terms of Service and the Payment & Refund Policy.",
+              "Pay with the **PayPal** button, or choose **debit or credit card**. The price is in US dollars; your bank or PayPal may add a currency-conversion fee.",
+              "Your payment is confirmed right away and the page shows your **order code**. Keep it.",
+              `Nextgency emails you during working hours (${WORK_HOURS}) to schedule setup. If you entered a GitHub username, the repo invite is sent automatically — accept it from the GitHub email or notification.`,
             ],
           },
-          { type: "tip", text: `Closed the payment window by accident? Click **Buy now** again to reopen your pending QR code (in the same browser session). Order codes stay valid for ${ORDER_VALID_DAYS} days. Paid too little, too much or with the wrong note? See the [payment policy](/policies/chinh-sach-thanh-toan) (in Vietnamese).` },
+          { type: "tip", text: `Closed the PayPal window before paying? You haven't been charged — just click the PayPal button again. Something went wrong after paying? Don't pay twice: email us with your order code. See the [Payment & Refund Policy](${P}/payment-refund-policy).` },
         ],
       },
       {
         id: "github",
         label: "GitHub",
         blocks: [
-          { type: "tip", text: "You **don't need** a GitHub account to order. If you don't have one, a Nextgency team member will help you create it when they contact you on Zalo." },
+          { type: "tip", text: "You **don't need** a GitHub account to order. If you don't have one, a Nextgency team member will help you create it when they email you after your order." },
           {
             type: "steps",
             items: [
@@ -470,7 +472,7 @@ export const en: LandingDict = {
               "If you point your domain straight to the IP, open ports 80 and 443; with Cloudflare Tunnel no ports need to be opened.",
             ],
           },
-          { type: "tip", text: "Never send your root password to anyone over chat. For remote support, follow the “Remote support and access safety” section of the [support policy](/policies/chinh-sach-ho-tro) (in Vietnamese)." },
+          { type: "tip", text: "Never send your root password to anyone over chat. For remote support, follow the [Support Policy](/global/support-policy)." },
           { type: "links", groups: [{ title: "International VPS", list: "vpsIntl" }, { title: "Vietnam-based VPS", list: "vpsVn" }] },
         ],
       },
@@ -522,13 +524,8 @@ export const en: LandingDict = {
     contact: "Contact",
     hotline: "Hotline",
     policiesLabel: "Policies",
-    policies: [
-      { href: "/terms", label: "Terms of use" },
-      { href: "/privacy", label: "Privacy policy" },
-      { href: "/policies/chinh-sach-thanh-toan", label: "Payment & refund policy" },
-      { href: "/policies/chinh-sach-ho-tro", label: "Support policy" },
-    ],
-    policiesNote: "Policy pages are in Vietnamese.",
+    policies: [...GLOBAL_POLICIES],
+    policiesNote: "",
     copyright: "© 2026 Nextgency. Ads MCP Simple is software developed by Noti (noti.vn).",
     trademark: "Meta, TikTok, Google, OpenAI, Claude, ChatGPT, Gemini, Apify and Telegram are trademarks of their respective owners; this is not an official site of any of them.",
   },

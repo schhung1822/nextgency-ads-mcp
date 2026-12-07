@@ -50,7 +50,29 @@ const primaryCls = "bg-brand-button inline-flex items-center justify-center gap-
 const Ctx = createContext<{ open: () => void }>({ open: () => {} });
 const TextCtx = createContext<{ tx: CheckoutText; locale: Locale }>({ tx: CHECKOUT_TEXT.vi, locale: "vi" });
 
+/** id của khung thanh toán PayPal trong mục Giá ở trang /en (xem Pricing trong components/landing/sections.tsx). */
+export const PAYPAL_CHECKOUT_ID = "paypal-checkout";
+
+/**
+ * "vi" (trang /): nút Mua mở popup đặt hàng + QR chuyển khoản (VND).
+ * "en" (trang /en): thanh toán PayPal bằng USD giống trang /global — nút Mua chỉ cuộn tới form PayPal nằm ngay trong trang.
+ */
 export function CheckoutProvider({ children, locale = "vi" }: { children: React.ReactNode; locale?: Locale }) {
+  if (locale === "en") return <PayPalScrollProvider>{children}</PayPalScrollProvider>;
+  return <QrCheckoutProvider locale={locale}>{children}</QrCheckoutProvider>;
+}
+
+function PayPalScrollProvider({ children }: { children: React.ReactNode }) {
+  const open = useCallback(() => {
+    const el = document.getElementById(PAYPAL_CHECKOUT_ID);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    history.replaceState(null, "", `#${PAYPAL_CHECKOUT_ID}`);
+  }, []);
+  return <Ctx value={{ open }}>{children}</Ctx>;
+}
+
+function QrCheckoutProvider({ children, locale }: { children: React.ReactNode; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   // Mở popup: nếu khách đang có đơn chờ thanh toán (lỡ đóng / tải lại trang) thì khôi phục.

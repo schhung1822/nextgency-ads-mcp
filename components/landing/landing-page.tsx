@@ -1,6 +1,6 @@
 import { CheckoutProvider } from "@/components/checkout/checkout";
 import { HOME_PATH, getLanding, plainText, type Locale } from "@/lib/landing";
-import { SITE } from "@/lib/site";
+import { GLOBAL, GLOBAL_PRICE_CENTS, SITE } from "@/lib/site";
 import { Guide } from "./guide";
 import { HtmlLang, SiteHeader } from "./header";
 import {
@@ -39,8 +39,9 @@ export function LandingPage({ locale }: { locale: Locale }) {
       brand: { "@type": "Brand", name: "Noti" },
       offers: {
         "@type": "Offer",
-        price: SITE.price,
-        priceCurrency: "VND",
+        // /en thanh toán PayPal bằng USD (cùng giá với /global); / thanh toán QR bằng VND
+        price: locale === "en" ? (GLOBAL_PRICE_CENTS / 100).toFixed(2) : SITE.price,
+        priceCurrency: locale === "en" ? GLOBAL.currency : "VND",
         availability: "https://schema.org/InStock",
         seller: { "@type": "Organization", name: "Nextgency" },
       },
