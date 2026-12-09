@@ -32,6 +32,8 @@ export type ConsultLead = {
   business: string;
   adsRunner: string;
   adBudget: string;
+  /** Thắc mắc / điều khách muốn được tư vấn; chuỗi rỗng nếu khách không ghi. */
+  note: string;
 };
 
 /**
@@ -49,6 +51,7 @@ export async function notifyConsult(lead: ConsultLead) {
       { label: "Lĩnh vực", value: lead.business },
       { label: "Quảng cáo đang do ai chạy", value: lead.adsRunner },
       { label: "Tiền quảng cáo mỗi tháng", value: lead.adBudget },
+      ...(lead.note ? [{ label: "Thắc mắc / cần tư vấn", value: lead.note, short: false }] : []),
       { label: "Thời gian đăng ký", value: vnTime(new Date().toISOString()) },
       { label: "Mã đăng ký", value: lead.ref },
     ],

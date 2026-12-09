@@ -9,7 +9,8 @@ import { sanitizeMetaIds, type MetaBrowserIds } from "@/lib/tracking";
  * Mỗi lượt gửi form là một dòng: thông tin khách điền + dấu vết lượt truy cập (IP, trình duyệt, _fbp/_fbc,
  * địa chỉ trang kèm utm/fbclid, trang giới thiệu). Lark vẫn là nơi báo cho đội ngũ; bảng này để tra cứu về sau.
  *
- * Bảng chưa có thì tự tạo ở lần ghi đầu tiên, không bắt buộc chạy `npm run db:migrate` trước.
+ * Bảng chưa có thì tự tạo ở lần ghi đầu tiên; bảng tạo từ bản trước còn thiếu cột `note` thì tự thêm cột.
+ * Không bắt buộc chạy `npm run db:migrate` trước.
  * Không hàm nào throw: ghi lỗi chỉ in log, không chặn việc nhận đăng ký.
  */
 
@@ -23,6 +24,7 @@ const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS consult_leads (
   business         VARCHAR(80)   NULL COMMENT 'Lĩnh vực kinh doanh (chữ hiển thị)',
   ads_runner       VARCHAR(80)   NULL COMMENT 'Quảng cáo đang do ai chạy (chữ hiển thị)',
   ad_budget        VARCHAR(80)   NULL COMMENT 'Tiền quảng cáo mỗi tháng (chữ hiển thị)',
+  note             VARCHAR(500)  NULL COMMENT 'Thắc mắc / điều khách muốn được tư vấn',
   client_ip        VARCHAR(64)   NULL COMMENT 'IP công khai của khách',
   ip_source        VARCHAR(10)   NULL COMMENT 'header = máy chủ đọc từ proxy/CDN, browser = trình duyệt tự tra',
   user_agent       VARCHAR(400)  NULL,
@@ -43,10 +45,19 @@ const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS consult_leads (
   KEY idx_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
-const INSERT_SQL = `INSERT INTO consult_leads
-  (ref, name, phone, email, business, ads_runner, ad_budget, client_ip, ip_source, user_agent, fbp, fbc,
-   page_url, referrer, utm_source, utm_medium, utm_campaign, utm_content, utm_term, lark_notified_at, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+// Bảng tạo từ bản trước chưa có cột `note` (CREATE TABLE IF NOT EXISTS không thêm cột vào bảng đã có).
+// Giữ đồng bộ với upgradeConsultLeads() trong scripts/migrate.mjs.
+const ADD_NOTE_COLUMN_SQL =
+  "ALTER TABLE consult_leads ADD COLUMN note VARCHAR(500) NULL COMMENT 'Thắc mắc / điều khách muốn được tư vấn' AFTER ad_budget";
+
+// Các cột có từ bản đầu của bảng; cột `note` thêm sau nên ghi riêng (xem saveConsultLead).
+const BASE_COLUMNS = `ref, name, phone, email, business, ads_runner, ad_budget, client_ip, ip_source, user_agent, fbp, fbc,
+   page_url, referrer, utm_source, utm_medium, utm_campaign, utm_content, utm_term, lark_notified_at, created_at`;
+
+type SqlValue = string | Date | null;
+
+const insertLead = (columns: string, values: SqlValue[]) =>
+  db().execute(`INSERT INTO consult_leads (${columns}) VALUES (${values.map(() => "?").join(", ")})`, values);
 
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
 
@@ -99,11 +110,23 @@ export type ConsultLeadRecord = {
 
 const errCode = (e: unknown) => (e as { code?: string } | null)?.code;
 
+/** Thêm cột `note` vào bảng tạo từ bản trước. Trả false nếu không thêm được (vd tài khoản DB không có quyền ALTER). */
+async function addNoteColumn(): Promise<boolean> {
+  try {
+    await db().query(ADD_NOTE_COLUMN_SQL);
+    return true;
+  } catch (e) {
+    if (errCode(e) === "ER_DUP_FIELDNAME") return true; // một lượt đăng ký khác vừa thêm xong
+    console.error("[consult] chưa thêm được cột consult_leads.note, cần chạy `npm run db:migrate`:", (e as Error).message);
+    return false;
+  }
+}
+
 /** Ghi một lượt đăng ký vào bảng. Trả false nếu chưa cấu hình DB hoặc ghi lỗi. */
 export async function saveConsultLead(r: ConsultLeadRecord): Promise<boolean> {
   if (!dbConfigured) return false;
   const now = new Date();
-  const params = [
+  const base: SqlValue[] = [
     r.lead.ref,
     r.lead.name.slice(0, 120),
     r.lead.phone.slice(0, 20),
@@ -122,13 +145,23 @@ export async function saveConsultLead(r: ConsultLeadRecord): Promise<boolean> {
     r.larkNotified ? now : null,
     now,
   ];
+  const insert = () => insertLead(`${BASE_COLUMNS}, note`, [...base, r.lead.note.slice(0, 500) || null]);
   try {
     try {
-      await db().execute(INSERT_SQL, params);
+      await insert();
     } catch (e) {
-      if (errCode(e) !== "ER_NO_SUCH_TABLE") throw e;
-      await db().query(CREATE_TABLE_SQL);
-      await db().execute(INSERT_SQL, params);
+      const code = errCode(e);
+      if (code === "ER_NO_SUCH_TABLE") {
+        await db().query(CREATE_TABLE_SQL);
+        await insert();
+      } else if (code === "ER_BAD_FIELD_ERROR") {
+        // Bảng tạo từ bản trước, chưa có cột `note`: thêm cột rồi ghi lại. Không thêm được thì vẫn ghi dòng
+        // (thiếu ghi chú, ghi chú đã có trong thẻ Lark) để không mất lượt đăng ký.
+        if (await addNoteColumn()) await insert();
+        else await insertLead(BASE_COLUMNS, base);
+      } else {
+        throw e;
+      }
     }
     return true;
   } catch (e) {

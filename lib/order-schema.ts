@@ -19,10 +19,10 @@ export const ADS_RUNNER_OPTIONS = [
 ] as const;
 
 export const AD_BUDGET_OPTIONS = [
-  { value: "duoi-5tr", label: "Dưới 5 triệu" },
   { value: "5-15tr", label: "5 - 15 triệu" },
   { value: "15-50tr", label: "15 - 50 triệu" },
-  { value: "tren-50tr", label: "Trên 50 triệu" },
+  { value: "50-100tr", label: "50 - 100 triệu" },
+  { value: "tren-100tr", label: "Trên 100 triệu" },
 ] as const;
 
 const businessValues = BUSINESS_OPTIONS.map((o) => o.value) as [string, ...string[]];

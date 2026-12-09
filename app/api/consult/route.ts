@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: SEND_FAILED }, { status: 503, headers: noStore });
   }
 
-  const { name, phone, email, business, adsRunner, adBudget } = parsed.data;
+  const { name, phone, email, business, adsRunner, adBudget, note } = parsed.data;
   const ref = generateRef();
   const lead: ConsultLead = {
     ref,
@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     business: labelOf(BUSINESS_OPTIONS, business),
     adsRunner: labelOf(ADS_RUNNER_OPTIONS, adsRunner),
     adBudget: labelOf(AD_BUDGET_OPTIONS, adBudget),
+    note,
   };
   const userAgent = request.headers.get("user-agent") ?? undefined;
 

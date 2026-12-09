@@ -253,6 +253,9 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
           <SelectField id="adsRunner" name="adsRunner" label="Hiện quảng cáo đang do ai chạy? *" placeholder="-- Chọn một mục --" options={ADS_RUNNER_OPTIONS} value={adsRunner} onChange={setAdsRunner} error={errors.adsRunner} />
           <SelectField id="adBudget" name="adBudget" label="Tiền chạy quảng cáo mỗi tháng khoảng *" placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
         </div>
+        <Field id="note" label="Bạn có thắc mắc hay cần tư vấn về vấn đề gì không?" error={errors.note}>
+          <textarea id="note" name="note" rows={3} maxLength={500} placeholder="Ghi chú thêm cho Nextgency (không bắt buộc)" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 py-2.5 leading-relaxed")} />
+        </Field>
 
         {/* honeypot */}
         <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

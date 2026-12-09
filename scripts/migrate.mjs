@@ -59,9 +59,22 @@ async function upgradeOrders() {
   }
 }
 
+/** Thêm cột `note` vào bảng `consult_leads` tạo từ bản trước. Giữ đồng bộ với ADD_NOTE_COLUMN_SQL trong lib/consult-leads.ts. */
+async function upgradeConsultLeads() {
+  const [cols] = await conn.query(
+    "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'consult_leads' AND COLUMN_NAME = 'note' LIMIT 1",
+  );
+  if (cols.length) return;
+  await conn.query(
+    "ALTER TABLE consult_leads ADD COLUMN note VARCHAR(500) NULL COMMENT 'Thắc mắc / điều khách muốn được tư vấn' AFTER ad_budget",
+  );
+  console.log("  + consult_leads.note");
+}
+
 try {
   await conn.query(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
   await upgradeOrders();
+  await upgradeConsultLeads();
   const [rows] = await conn.query("SHOW TABLES");
   console.log("✓ Đã chạy schema. Các bảng hiện có:", rows.map((r) => Object.values(r)[0]).join(", "));
 } catch (e) {

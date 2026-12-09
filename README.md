@@ -21,11 +21,11 @@ Bảng `consult_leads` (mỗi lượt gửi form là một dòng, giờ lưu the
 
 | Nhóm cột | Cột |
 |---|---|
-| Khách điền | `ref` (mã TV… trong thẻ Lark), `name`, `phone`, `email`, `business`, `ads_runner`, `ad_budget` |
+| Khách điền | `ref` (mã TV… trong thẻ Lark), `name`, `phone`, `email`, `business`, `ads_runner`, `ad_budget`, `note` (thắc mắc / điều khách muốn được tư vấn, không bắt buộc) |
 | Dấu vết lượt truy cập | `client_ip`, `ip_source`, `user_agent`, `fbp`, `fbc`, `page_url` (địa chỉ trang kèm utm/fbclid), `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
 | Trạng thái | `lark_notified_at` (trống = chưa báo được về Lark, cần liên hệ khách theo bảng), `created_at` |
 
-Bảng được tự tạo ở lần ghi đầu tiên nếu chưa có (không bắt buộc chạy `npm run db:migrate`). Ghi bảng lỗi (chưa cấu hình `DATABASE_URL`, DB sập) không chặn việc nhận đăng ký: chỉ in log `[consult] … chưa ghi được vào bảng consult_leads`.
+Bảng được tự tạo ở lần ghi đầu tiên nếu chưa có; bảng tạo từ bản trước còn thiếu cột `note` thì ứng dụng tự thêm cột ở lần ghi đầu tiên (không bắt buộc chạy `npm run db:migrate`). Nếu tài khoản DB không có quyền `ALTER`, lượt đăng ký vẫn được ghi nhưng thiếu ghi chú (ghi chú vẫn có trong thẻ Lark) cho tới khi chạy `npm run db:migrate` bằng tài khoản có quyền. Ghi bảng lỗi (chưa cấu hình `DATABASE_URL`, DB sập) không chặn việc nhận đăng ký: chỉ in log `[consult] … chưa ghi được vào bảng consult_leads`.
 
 **IP của khách** ([lib/client-ip.ts](lib/client-ip.ts)): máy chủ đọc lần lượt các header `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, `true-client-ip`, `x-vercel-forwarded-for`, `forwarded` và chỉ nhận địa chỉ công khai. Nếu web chạy sau proxy không chuyển tiếp IP (khi đó `x-forwarded-for` chỉ là `::ffff:127.0.0.1`), máy chủ dùng IP do trình duyệt của khách tự tra qua Cloudflare (`/cdn-cgi/trace`, dự phòng ipify) và gửi kèm form. Cột `ip_source` cho biết nguồn: `header` hoặc `browser`. Đơn ở trang chủ (`order_tracking.client_ip`) cũng dùng cách này.
 
