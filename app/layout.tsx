@@ -1,24 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Geist_Mono, Hubot_Sans } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { AnalyticsNoscript, AnalyticsScripts } from "@/components/analytics/analytics";
 import { Toaster } from "@/components/ui/sonner";
 import { getLanding } from "@/lib/landing";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
-const hubot = Hubot_Sans({
-  variable: "--font-hubot",
-  subsets: ["latin", "latin-ext", "vietnamese"],
-  display: "swap",
-});
-
+// Một font duy nhất cho cả web. Chỉ nạp 4 độ đậm như file thiết kế: chữ thường (400) hiện bằng 500, 600 hiện bằng 700.
 const archivo = Archivo({
   variable: "--font-archivo",
+  weight: ["500", "700", "800", "900"],
   subsets: ["latin", "latin-ext", "vietnamese"],
   display: "swap",
 });
-
-const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 // Mặc định là nội dung tiếng Việt; trang /en tự ghi đè title, description, openGraph.
 const { title, description, ogLocale } = getLanding("vi").meta;
@@ -37,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" data-scroll-behavior="smooth" className={`${hubot.variable} ${archivo.variable} ${mono.variable}`}>
+    <html lang="vi" data-scroll-behavior="smooth" className={archivo.variable}>
       <body className="min-h-dvh">
         <AnalyticsNoscript />
         {children}

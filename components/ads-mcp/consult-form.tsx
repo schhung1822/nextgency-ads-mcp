@@ -5,14 +5,8 @@ import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
-  CheckIcon,
   ChevronDownIcon,
   Loader2Icon,
-  LockIcon,
-  MessageCircleIcon,
-  PhoneIcon,
-  RocketIcon,
-  SendIcon,
   UsersIcon,
   XIcon,
 } from "lucide-react";
@@ -20,9 +14,9 @@ import { toast } from "sonner";
 import StarBorder from "@/components/react-bits/StarBorder";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getVisitTracking, lookupBrowserIp, trackRegistrationComplete } from "@/lib/analytics-client";
-import { consultInputSchema } from "@/lib/consult-schema";
+import { consultInputSchema, INTEREST_OPTIONS, type Interest } from "@/lib/consult-schema";
 import { ADS_RUNNER_OPTIONS, AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
-import { ADS_MCP, telHref, zaloHref } from "@/lib/site";
+import { ADS_MCP, telHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
@@ -82,48 +76,52 @@ export function RegisterButton({
   );
 }
 
+type Sent = { name: string; interest: Interest };
+
 /** Khối đăng ký đặt ngay trong section #form của trang — điền thông tin, gửi, rồi hiện lời xác nhận + popup mời vào nhóm Zalo. */
 export function RegistrationCard() {
-  // Số điện thoại khách vừa đăng ký; null = chưa gửi.
-  const [sentPhone, setSentPhone] = useState<string | null>(null);
+  // Khách vừa gửi đăng ký; null = chưa gửi.
+  const [sent, setSent] = useState<Sent | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  function handleSent(phone: string) {
+  function handleSent(next: Sent) {
     // Vẽ lời xác nhận rồi đưa nó về giữa màn hình TRƯỚC khi mở popup: popup khoá cuộn trang,
     // nên cuộn sau khi mở có thể không ăn (nhất là trên iOS). Đóng popup là thấy ngay lời xác nhận.
-    flushSync(() => setSentPhone(phone));
+    flushSync(() => setSent(next));
     cardRef.current?.scrollIntoView({ block: "center" });
     setInviteOpen(true);
   }
 
   return (
-    <div ref={cardRef} className="mx-auto max-w-xl rounded-[2rem] border border-[#2ee6c9]/20 bg-[#0e2824]/70 p-5 shadow-2xl shadow-black/20 sm:p-8">
-      {sentPhone === null ? <ConsultForm onSent={handleSent} /> : <SentView phone={sentPhone} />}
+    <div ref={cardRef} className="mx-auto max-w-xl rounded-[2rem] border border-[#2ee6c9]/20 bg-[#0e2824]/70 px-[18px] py-[22px] sm:p-8">
+      {sent === null ? <ConsultForm onSent={handleSent} /> : <SentView {...sent} />}
       <ZaloGroupInvite open={inviteOpen} onOpenChange={setInviteOpen} />
     </div>
   );
 }
 
-function HotlineLink({ className }: { className?: string }) {
+function HotlineLink({ prefix = "Cần tư vấn ngay? Gọi", className }: { prefix?: string; className?: string }) {
   return (
     <a
       href={telHref(ADS_MCP.hotline)}
       className={cn(
-        "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#2ee6c9]/20 bg-[#081613] px-4 text-sm text-[#96b8b1] transition-colors hover:border-[#2ee6c9]/50 hover:text-white",
+        "flex h-11 w-full items-center justify-center gap-1 rounded-full border border-[#2ee6c9]/20 bg-[#081613] px-4 text-sm text-[#96b8b1] transition-colors hover:border-[#2ee6c9]/50 hover:text-white",
         className,
       )}
     >
-      <PhoneIcon className="size-4 shrink-0 text-[#2ee6c9]" />
-      <span>Cần tư vấn ngay? Gọi <b className="font-bold text-white">{ADS_MCP.hotline}</b></span>
+      {prefix} <b className="font-bold text-white">{ADS_MCP.hotline}</b>
     </a>
   );
 }
 
+const primaryCls =
+  "flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#2ee6c9] text-[15px] font-black text-[#06110f] shadow-[0_8px_28px_rgba(46,230,201,.28)] transition-transform duration-200 hover:-translate-y-0.5";
+
 /* ------------------------------ UI dùng chung (tối màu) ------------------------------ */
 
 const inputCls =
-  "h-11 w-full rounded-xl border-[1.5px] border-[#1f3a35] bg-[#081613] px-3.5 text-sm text-[#e8f4f1] outline-none transition-colors placeholder:text-[#5c7a74] focus:border-[#2ee6c9] focus:ring-[3px] focus:ring-[#2ee6c9]/15 aria-invalid:border-[#ef4444]";
+  "h-11 w-full rounded-[12px] border-[1.5px] border-[#1f3a35] bg-[#081613] px-3.5 text-base text-[#e8f4f1] outline-none transition-colors placeholder:text-[#5c7a74] focus:border-[#2ee6c9] focus:ring-[3px] focus:ring-[#2ee6c9]/15 aria-invalid:border-[#ef4444]";
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
@@ -178,12 +176,40 @@ function SelectField({
 
 /* ------------------------------ Bước 1: thông tin ------------------------------ */
 
-function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
+/** Người đang chạy quảng cáo thuộc nhóm này thì hỏi thêm: mua Key hay thuê phòng marketing. */
+const HAS_RUNNER = ["tu-chay", "nhan-su", "thue-ngoai"];
+
+/** Câu bấm chọn nhanh cho ô ghi chú, đổi theo điều khách đang quan tâm. */
+const NOTE_SUGGESTIONS: Record<Interest, string[]> = {
+  "thue-phong-mkt": ["Có thêm khách nhắn tin, đặt lịch", "Biết tiền quảng cáo ra bao nhiêu đơn", "Quảng cáo tốn tiền mà ít khách","Chi phí thuê thế nào"],
+  "key-mcp": ["Cách cài và dùng Key", "Báo cáo tự động mỗi ngày", "Quản lý nhiều tài khoản ads", "Giảm người, giảm chi phí"],
+};
+
+function ConsultForm({ onSent }: { onSent: (sent: Sent) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [business, setBusiness] = useState("");
   const [adsRunner, setAdsRunner] = useState("");
   const [adBudget, setAdBudget] = useState("");
+  const [interest, setInterest] = useState<Interest>("thue-phong-mkt");
+  const [note, setNote] = useState("");
+
+  const askInterest = HAS_RUNNER.includes(adsRunner);
+  const notePicks = note.split("; ");
+
+  function onAdsRunnerChange(value: string) {
+    setAdsRunner(value);
+    // Đang thuê ngoài thì gợi ý sẵn thuê phòng marketing; tự chạy / có nhân sự thì gợi ý mua Key.
+    setInterest(HAS_RUNNER.includes(value) && value !== "thue-ngoai" ? "key-mcp" : "thue-phong-mkt");
+  }
+
+  function toggleSuggestion(text: string) {
+    setNote((current) => {
+      const parts = current.split("; ");
+      if (parts.includes(text)) return parts.filter((p) => p !== text).join("; ");
+      return current.trim() ? `${current.trim()}; ${text}` : text;
+    });
+  }
 
   // Tra IP công khai của khách ngay khi form hiện ra, để lúc bấm gửi đã có sẵn (máy chủ không tự thấy được IP thật).
   useEffect(() => {
@@ -192,7 +218,8 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const raw = Object.fromEntries(new FormData(e.currentTarget).entries());
+    // interest lấy từ state: khi câu hỏi thêm đang ẩn thì form không có ô này.
+    const raw = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), interest };
     const parsed = consultInputSchema.safeParse(raw);
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -223,7 +250,7 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
       // Mở nhóm Zalo ở tab mới; tab này hiện popup mời vào nhóm. Safari iOS, trình duyệt trong app Facebook/Zalo
       // có thể chặn tab tự mở sau khi chờ máy chủ trả lời — khi đó khách bấm nút "Vào nhóm Zalo" trong popup.
       window.open(ADS_MCP.zaloGroup, "_blank", "noopener,noreferrer");
-      onSent(parsed.data.phone);
+      onSent({ name: parsed.data.name, interest: parsed.data.interest });
     } catch {
       toast.error("Có lỗi mạng, vui lòng thử lại.");
     } finally {
@@ -250,11 +277,63 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
         </Field>
         <SelectField id="business" name="business" label="Bạn kinh doanh lĩnh vực gì? *" placeholder="-- Chọn lĩnh vực --" options={BUSINESS_OPTIONS} value={business} onChange={setBusiness} error={errors.business} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField id="adsRunner" name="adsRunner" label="Hiện quảng cáo đang do ai chạy? *" placeholder="-- Chọn một mục --" options={ADS_RUNNER_OPTIONS} value={adsRunner} onChange={setAdsRunner} error={errors.adsRunner} />
-          <SelectField id="adBudget" name="adBudget" label="Tiền chạy quảng cáo mỗi tháng khoảng *" placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
+          <SelectField id="adsRunner" name="adsRunner" label="Hiện quảng cáo đang do ai chạy? *" placeholder="-- Chọn một mục --" options={ADS_RUNNER_OPTIONS} value={adsRunner} onChange={onAdsRunnerChange} error={errors.adsRunner} />
+          <SelectField id="adBudget" name="adBudget" label={adsRunner === "muon-thue" ? "Dự kiến chi cho quảng cáo mỗi tháng *" : "Tiền chạy quảng cáo mỗi tháng khoảng *"} placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
         </div>
-        <Field id="note" label="Bạn có thắc mắc hay cần tư vấn về vấn đề gì không?" error={errors.note}>
-          <textarea id="note" name="note" rows={3} maxLength={500} placeholder="Ghi chú thêm cho Nextgency (không bắt buộc)" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 py-2.5 leading-relaxed")} />
+
+        {/* Câu hỏi thêm: chỉ hiện khi đã có người chạy quảng cáo */}
+        {askInterest && (
+          <div className="grid animate-in gap-2.5 rounded-[16px] border border-[#2ee6c9]/25 bg-[#2ee6c9]/5 p-3.5 duration-300 fade-in slide-in-from-top-1 motion-reduce:animate-none">
+            <p id="interest-question" className="text-[13px] font-bold text-white">
+              {adsRunner === "thue-ngoai" ? "Bạn đang thuê bên ngoài chạy. Bạn muốn:" : "Bạn đã có người chạy quảng cáo. Bạn muốn:"}
+            </p>
+            <div role="radiogroup" aria-labelledby="interest-question" className="grid gap-2">
+              {INTEREST_OPTIONS.map((o) => (
+                <label key={o.value} className="flex cursor-pointer items-start gap-2.5 rounded-[12px] border-[1.5px] border-[#1f3a35] bg-[#081613] px-3 py-[11px] text-sm leading-[1.4] has-checked:border-[#2ee6c9]">
+                  <input
+                    type="radio"
+                    name="interest"
+                    value={o.value}
+                    checked={interest === o.value}
+                    onChange={() => setInterest(o.value)}
+                    className="mt-px size-[18px] shrink-0 appearance-none rounded-full border-2 border-[#5c7a74] checked:border-[5px] checked:border-[#2ee6c9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2ee6c9]"
+                  />
+                  <span>
+                    <b className="block font-extrabold text-white">{o.label}</b>
+                    <small className="text-[13px] text-[#96b8b1]">{o.description}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {interest === "key-mcp" && (
+              <a href={ADS_MCP.keyUrl} target="_blank" rel="noopener" className="justify-self-start text-[13px] font-bold text-[#2ee6c9] underline underline-offset-4">
+                Xem chi tiết Key Ads MCP →
+              </a>
+            )}
+          </div>
+        )}
+
+        <Field id="note" label="Bạn cần tư vấn về vấn đề gì?" error={errors.note}>
+          <div className="mt-0.5 flex flex-wrap gap-1.5">
+            {NOTE_SUGGESTIONS[interest].map((text) => {
+              const picked = notePicks.includes(text);
+              return (
+                <button
+                  key={text}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => toggleSuggestion(text)}
+                  className={cn(
+                    "cursor-pointer rounded-full border bg-[#081613] px-[11px] py-[7px] text-[13px] leading-[1.15] transition-colors",
+                    picked ? "border-[#2ee6c9] text-white" : "border-[#1f3a35] text-[#96b8b1] hover:border-[#2ee6c9]/50",
+                  )}
+                >
+                  {text}
+                </button>
+              );
+            })}
+          </div>
+          <textarea id="note" name="note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Chọn nhanh ở trên hoặc ghi thêm (không bắt buộc)" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 resize-y py-2.5 leading-normal")} />
         </Field>
 
         {/* honeypot */}
@@ -263,22 +342,12 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
           <input id="website" name="website" tabIndex={-1} autoComplete="off" />
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#2ee6c9] text-sm font-black text-[#06110f] shadow-[0_8px_28px_rgba(46,230,201,.28)] transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-70"
-        >
-          {submitting ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
+        <button type="submit" disabled={submitting} className={cn(primaryCls, "cursor-pointer disabled:opacity-70")}>
+          {submitting && <Loader2Icon className="size-4 animate-spin" />}
           {submitting ? "Đang gửi..." : "Gửi đăng ký tư vấn"}
         </button>
         <HotlineLink />
-        <p className="flex items-start justify-center gap-1.5 text-center text-[11px] leading-snug text-[#6e918a]">
-          <LockIcon className="mt-0.5 size-3 shrink-0" />
-          <span>
-            Nextgency liên hệ qua Zalo/điện thoại trong 24 giờ. Bảo mật theo{" "}
-            <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-[#2ee6c9] underline underline-offset-4">Chính sách bảo mật</a>.
-          </span>
-        </p>
+        <p className="text-center text-[11px] leading-snug text-[#6e918a]">Nextgency liên hệ qua Zalo/điện thoại trong 24 giờ.</p>
       </form>
     </>
   );
@@ -286,45 +355,22 @@ function ConsultForm({ onSent }: { onSent: (phone: string) => void }) {
 
 /* ------------------------------ Bước 2: đã gửi ------------------------------ */
 
-function SentView({ phone }: { phone: string }) {
-  const directZalo = zaloHref();
+function SentView({ name, interest }: Sent) {
+  const wantsKey = interest === "key-mcp";
 
   return (
-    <div role="status" className="grid gap-5 text-center">
-      <div className="grid justify-items-center gap-2.5">
-        <span className="grid size-[76px] place-items-center rounded-full bg-[#2ee6c9] text-[#06110f]">
-          <CheckCircle2Icon className="size-10" />
-        </span>
-        <div>
-          <h3 className="text-2xl font-black text-white sm:text-3xl">Đã nhận đăng ký tư vấn!</h3>
-          <p className="mt-1.5 text-base text-[#96b8b1]">
-            Nextgency sẽ liên hệ tư vấn cho bạn qua Zalo/điện thoại số <b className="text-white">{phone}</b> trong 24 giờ.
-          </p>
-        </div>
-      </div>
-
-      {/* Mobile: bỏ vạch nối và thu gọn để 3 bước nằm trên một hàng. */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0e2420] px-2.5 py-1.5 text-xs font-bold text-[#2ee6c9] sm:px-3"><CheckIcon className="size-3.5" />Đăng ký</span>
-        <span className="hidden h-0.5 w-5 shrink-0 bg-[#2ee6c9]/30 sm:block" />
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0068ff] px-2.5 py-1.5 text-xs font-bold text-white shadow-[0_0_0_4px_rgba(0,104,255,.25)] sm:px-3"><MessageCircleIcon className="size-3.5" />Tư vấn</span>
-        <span className="hidden h-0.5 w-5 shrink-0 bg-[#2ee6c9]/30 sm:block" />
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0e2420] px-2.5 py-1.5 text-xs font-bold text-[#96b8b1] sm:px-3"><RocketIcon className="size-3.5" />Bắt đầu chạy</span>
-      </div>
-
-      <p className="text-sm text-[#96b8b1]">Bạn chưa cần thanh toán gì ở bước này.</p>
-
-      <div className="grid gap-2.5">
-        {directZalo && (
-          <a href={directZalo} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0068ff] text-base font-bold text-white shadow-[0_10px_28px_rgba(0,104,255,.35)] transition-transform hover:-translate-y-0.5">
-            <MessageCircleIcon className="size-5" /> Nhắn Zalo với Nextgency
-          </a>
-        )}
-        <a href={ADS_MCP.zaloGroup} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#2ee6c9]/30 bg-[#2ee6c9]/10 px-5 py-2 text-sm leading-snug font-bold text-[#2ee6c9] transition-colors hover:bg-[#2ee6c9]/20 sm:text-base">
-          <RocketIcon className="size-5 shrink-0" /> Vào nhóm Zalo xem AI chạy quảng cáo thật
-        </a>
-        <HotlineLink />
-      </div>
+    <div role="status" className="py-2 text-center">
+      <h3 className="text-[22px] font-black wrap-break-word text-white">Đã nhận đăng ký, {name}!</h3>
+      <p className="mt-2 mb-[18px] text-[15px] text-[#96b8b1]">
+        {wantsKey
+          ? "Nextgency sẽ liên hệ trong 24 giờ để hướng dẫn cài Key. Trong lúc chờ, bạn xem trước Key Ads MCP nhé."
+          : "Nextgency sẽ liên hệ qua Zalo/điện thoại trong 24 giờ để tư vấn gói Phòng Marketing Ads AI."}
+      </p>
+      {wantsKey ? (
+        <a href={ADS_MCP.keyUrl} target="_blank" rel="noopener" className={primaryCls}>Xem Key Ads MCP</a>
+      ) : (
+        <HotlineLink prefix="Cần gấp? Gọi" />
+      )}
     </div>
   );
 }

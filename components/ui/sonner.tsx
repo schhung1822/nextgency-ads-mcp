@@ -34,6 +34,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // sonner tự đặt font hệ thống cho thông báo, ghi đè để cùng font với cả web
+          fontFamily: "var(--font-archivo), ui-sans-serif, system-ui, sans-serif",
         } as React.CSSProperties
       }
       toastOptions={{

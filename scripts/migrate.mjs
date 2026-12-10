@@ -59,16 +59,19 @@ async function upgradeOrders() {
   }
 }
 
-/** Thêm cột `note` vào bảng `consult_leads` tạo từ bản trước. Giữ đồng bộ với ADD_NOTE_COLUMN_SQL trong lib/consult-leads.ts. */
+/** Thêm cột còn thiếu vào bảng `consult_leads` tạo từ bản trước. Giữ đồng bộ với LATER_COLUMNS trong lib/consult-leads.ts. */
 async function upgradeConsultLeads() {
-  const [cols] = await conn.query(
-    "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'consult_leads' AND COLUMN_NAME = 'note' LIMIT 1",
-  );
-  if (cols.length) return;
-  await conn.query(
-    "ALTER TABLE consult_leads ADD COLUMN note VARCHAR(500) NULL COMMENT 'Thắc mắc / điều khách muốn được tư vấn' AFTER ad_budget",
-  );
-  console.log("  + consult_leads.note");
+  const [cols] = await conn.query("SHOW COLUMNS FROM consult_leads");
+  const have = new Set(cols.map((c) => c.Field));
+  const add = [
+    ["note", "VARCHAR(500) NULL COMMENT 'Thắc mắc / điều khách muốn được tư vấn' AFTER ad_budget"],
+    ["interest", "VARCHAR(80) NULL COMMENT 'Khách muốn mua Key Ads MCP hay thuê phòng marketing (chữ hiển thị)' AFTER ad_budget"],
+  ];
+  for (const [name, ddl] of add) {
+    if (have.has(name)) continue;
+    await conn.query(`ALTER TABLE consult_leads ADD COLUMN ${name} ${ddl}`);
+    console.log(`  + consult_leads.${name}`);
+  }
 }
 
 try {

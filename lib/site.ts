@@ -34,6 +34,8 @@ export const ADS_MCP = {
   hotline: "0972 655 357",
   // Nhóm Zalo mời khách vào ngay sau khi đăng ký tư vấn.
   zaloGroup: "https://zalo.me/g/wjh3xkcip7phppc2lzdi",
+  // Trang bán Key Ads MCP — gợi ý cho khách đã có người chạy quảng cáo.
+  keyUrl: "https://mcp.nextgency.vn/",
 } as const;
 
 /** Link gọi điện từ số hiển thị (bỏ khoảng trắng, dấu chấm...). */

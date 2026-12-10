@@ -7,7 +7,6 @@ export const BUSINESS_OPTIONS = [
   { value: "fnb", label: "Nhà hàng, cà phê, F&B" },
   { value: "ban-le", label: "Shop bán lẻ, thời trang" },
   { value: "giao-duc", label: "Giáo dục, đào tạo" },
-  { value: "dich-vu", label: "Dịch vụ khác" },
   { value: "khac", label: "Lĩnh vực khác" },
 ] as const;
 
@@ -15,12 +14,12 @@ export const ADS_RUNNER_OPTIONS = [
   { value: "tu-chay", label: "Tự chạy" },
   { value: "nhan-su", label: "Có nhân sự chạy" },
   { value: "thue-ngoai", label: "Thuê agency hoặc freelancer" },
-  { value: "chua-chay", label: "Chưa chạy quảng cáo" },
+  { value: "muon-thue", label: "Muốn thuê đơn vị chạy quảng cáo" },
 ] as const;
 
 export const AD_BUDGET_OPTIONS = [
-  { value: "5-15tr", label: "5 - 15 triệu" },
-  { value: "15-50tr", label: "15 - 50 triệu" },
+  { value: "10-20tr", label: "10 - 20 triệu" },
+  { value: "20-50tr", label: "20 - 50 triệu" },
   { value: "50-100tr", label: "50 - 100 triệu" },
   { value: "tren-100tr", label: "Trên 100 triệu" },
 ] as const;

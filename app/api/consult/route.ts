@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { resolveClientIp } from "@/lib/client-ip";
 import { saveConsultLead, sanitizeVisit } from "@/lib/consult-leads";
-import { consultInputSchema, labelOf } from "@/lib/consult-schema";
+import { consultInputSchema, INTEREST_OPTIONS, labelOf } from "@/lib/consult-schema";
 import { sendMetaEvent } from "@/lib/meta-capi";
 import { notifyConsult, type ConsultLead } from "@/lib/notify";
 import { ADS_RUNNER_OPTIONS, AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: SEND_FAILED }, { status: 503, headers: noStore });
   }
 
-  const { name, phone, email, business, adsRunner, adBudget, note } = parsed.data;
+  const { name, phone, email, business, adsRunner, adBudget, interest, note } = parsed.data;
   const ref = generateRef();
   const lead: ConsultLead = {
     ref,
@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     business: labelOf(BUSINESS_OPTIONS, business),
     adsRunner: labelOf(ADS_RUNNER_OPTIONS, adsRunner),
     adBudget: labelOf(AD_BUDGET_OPTIONS, adBudget),
+    interest: labelOf(INTEREST_OPTIONS, interest),
     note,
   };
   const userAgent = request.headers.get("user-agent") ?? undefined;

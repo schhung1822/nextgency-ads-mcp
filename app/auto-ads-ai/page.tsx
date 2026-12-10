@@ -257,9 +257,13 @@ export default function AdsMcpPage() {
           <Container><SectionHeading tag="Chi phí" title="Thuê phòng Marketing Ads AI tối ưu" accent={`chỉ ${formatVnd(ADS_MCP.price)}/tháng`} /><Reveal><article className="mx-auto max-w-xl rounded-[2rem] border-2 border-[#2ee6c9]/45 bg-[radial-gradient(ellipse_at_50%_0%,rgba(46,230,201,.22),transparent_52%)] bg-[#0e2824] p-7 text-center shadow-2xl shadow-black/25 transition-transform duration-300 hover:-translate-y-1 sm:p-9"><span className="rounded-full bg-[#2ee6c9] px-3 py-1.5 text-xs font-black tracking-wider text-[#06110f]">QUẢNG CÁO FACEBOOK BẰNG AI</span><p className="mt-5 text-5xl font-black tracking-tight text-[#2ee6c9] sm:text-6xl">{formatVnd(ADS_MCP.price)}</p><p className="mt-1 font-semibold text-[#e8f4f1]">mỗi tháng</p><p className="mt-1 text-sm text-[#96b8b1]">Chưa gồm tiền chạy quảng cáo</p><ul className="my-7 grid gap-3 text-left text-sm text-[#e8f4f1]">{["Lên quảng cáo từ bài, ảnh, video, livestream", "Lời chào tin nhắn soạn sẵn", "AI tự kiểm tra quảng cáo trong ngày, đề xuất tối ưu", "Chỉ ra video nào hiệu quả, nên làm thêm dòng video gì", "Báo cáo 8h sáng: chi phí, khách, lịch hẹn", "Tài khoản đứng tên bạn, bạn duyệt mới chạy"].map(item => <li key={item} className="flex gap-2"><CircleCheckBigIcon className="size-5 shrink-0 text-[#2ee6c9]" />{item}</li>)}</ul><ContactButton glow className="w-full">Đăng ký tư vấn</ContactButton></article></Reveal></Container>
         </section>
 
-        <section id="form" className="py-20 sm:py-28">
+        <section id="form" className="bg-[#060614] py-20 sm:py-28">
           <Container>
-            <SectionHeading tag="Đăng ký tư vấn" title="Thuê phòng Marketing" accent="Ads AI tối ưu" lead="Để lại thông tin, Nextgency liên hệ tư vấn cho bạn trong 24 giờ. Chưa cần thanh toán." />
+            <div className="text-center">
+              <p className="mb-3 inline-block rounded-full bg-[#2ee6c9]/8 px-3 py-1.5 text-xs font-bold text-[#16c4ac] uppercase">Đăng ký tư vấn</p>
+              <h2 className="text-[clamp(28px,6vw,40px)] leading-[1.1] font-bold text-white">Thuê phòng Marketing<br /><span className="text-[#2ee6c9]">Ads AI tối ưu</span></h2>
+              <p className="mx-auto mt-3.5 mb-7 max-w-[46ch] text-base text-[#96b8b1]">Để lại thông tin, Nextgency liên hệ tư vấn cho bạn trong 24 giờ. Chưa cần thanh toán.</p>
+            </div>
             <Reveal><RegistrationCard /></Reveal>
           </Container>
         </section>
