@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
+  CheckIcon,
   ChevronDownIcon,
   Loader2Icon,
   UsersIcon,
@@ -14,9 +15,9 @@ import { toast } from "sonner";
 import StarBorder from "@/components/react-bits/StarBorder";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getVisitTracking, lookupBrowserIp, trackRegistrationComplete } from "@/lib/analytics-client";
-import { consultInputSchema, INTEREST_OPTIONS, type Interest } from "@/lib/consult-schema";
-import { ADS_RUNNER_OPTIONS, AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
-import { ADS_MCP, telHref } from "@/lib/site";
+import { consultInputSchema, type Interest } from "@/lib/consult-schema";
+import { AD_BUDGET_OPTIONS, BUSINESS_OPTIONS } from "@/lib/order-schema";
+import { ADS_MCP, SITE, telHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
@@ -94,7 +95,7 @@ export function RegistrationCard() {
   }
 
   return (
-    <div ref={cardRef} className="mx-auto max-w-xl rounded-[2rem] border border-[#2ee6c9]/20 bg-[#0e2824]/70 px-[18px] py-[22px] sm:p-8">
+    <div ref={cardRef} className="mx-auto max-w-[560px] rounded-[22px] border border-[#2ee6c9]/35 bg-[#0e2824]/70 p-[18px] sm:p-[22px]">
       {sent === null ? <ConsultForm onSent={handleSent} /> : <SentView {...sent} />}
       <ZaloGroupInvite open={inviteOpen} onOpenChange={setInviteOpen} />
     </div>
@@ -174,52 +175,70 @@ function SelectField({
   );
 }
 
-/* ------------------------------ Bước 1: thông tin ------------------------------ */
+/* ------------------------------ Bước 1: chọn tình huống + thông tin ------------------------------ */
 
-/** Người đang chạy quảng cáo thuộc nhóm này thì hỏi thêm: mua Key hay thuê phòng marketing. */
-const HAS_RUNNER = ["tu-chay", "nhan-su", "thue-ngoai"];
+/**
+ * Ba tình huống của khách. `value` cũng là mã "quảng cáo đang do ai chạy" gửi lên máy chủ,
+ * nên khách không phải trả lời câu đó thêm lần nữa trong form.
+ * Hai tình huống đầu dùng form đăng ký tư vấn; tình huống thứ ba hiện bảng giá Ads MCP.
+ */
+const CHOICES = [
+  { value: "muon-thue", title: "Chưa có người chạy", description: "Muốn thuê chạy giúp" },
+  { value: "thue-ngoai", title: "Đang thuê, chưa hiệu quả", description: "Muốn đổi bên tốt hơn" },
+  { value: "tu-chay", title: "Tự chạy hoặc có team", description: "Muốn AI tối ưu thời gian, chi phí" },
+] as const;
 
-/** Câu bấm chọn nhanh cho ô ghi chú, đổi theo điều khách đang quan tâm. */
-const NOTE_SUGGESTIONS: Record<Interest, string[]> = {
-  "thue-phong-mkt": ["Có thêm khách nhắn tin, đặt lịch", "Biết tiền quảng cáo ra bao nhiêu đơn", "Quảng cáo tốn tiền mà ít khách","Chi phí thuê thế nào"],
-  "key-mcp": ["Cách cài và dùng Key", "Báo cáo tự động mỗi ngày", "Quản lý nhiều tài khoản ads", "Giảm người, giảm chi phí"],
-};
+type Choice = (typeof CHOICES)[number]["value"];
+
+const panelCls =
+  "mt-3 animate-in rounded-[16px] border border-[#1f3a35] bg-[#081613] p-4 duration-300 fade-in slide-in-from-top-1 motion-reduce:animate-none sm:p-[18px]";
+const pillCls = "mt-2 inline-block rounded-full bg-[#2ee6c9] px-3.5 py-1.5 text-[13px] leading-none font-extrabold text-[#06110f]";
+
+const KEY_BENEFITS = [
+  "Bớt hàng giờ ngồi bấm tay mỗi ngày",
+  "Biết ngay mẫu nào đang đốt tiền",
+  "Cắt mẫu lỗ sớm, dồn tiền mẫu tốt",
+  "Sáng ra có báo cáo, khỏi tổng hợp",
+  "Quản nhiều tài khoản ở một chỗ",
+];
+
+/** Số triệu đồng viết kiểu Việt: 3_990_000 -> "3,99"; 4_000_000 -> "4". */
+const toMillion = (vnd: number) => String(vnd / 1_000_000).replace(".", ",");
+
+/** Giá Key Ads MCP trả 1 lần (SITE.price) — khác giá thuê phòng theo tháng (ADS_MCP.price). */
+const KEY_PRICE = toMillion(SITE.price);
+const ROOM_PRICE = toMillion(ADS_MCP.price);
+
+/** Bốn ô quyền lợi của gói thuê Phòng Marketing Ads AI. */
+const ROOM_FEATURES = ["Setup + kế hoạch", "Tuyến bài / tháng", "Tối ưu mỗi ngày", "Báo cáo 8h sáng"];
 
 function ConsultForm({ onSent }: { onSent: (sent: Sent) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [business, setBusiness] = useState("");
-  const [adsRunner, setAdsRunner] = useState("");
   const [adBudget, setAdBudget] = useState("");
-  const [interest, setInterest] = useState<Interest>("thue-phong-mkt");
-  const [note, setNote] = useState("");
+  const [choice, setChoice] = useState<Choice>("muon-thue");
+  // Khách xem bảng giá của tình huống mình chọn, bấm nút "Tiếp tục" / "Nhận thêm tư vấn" thì form mới hiện ra.
+  const [formOpen, setFormOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
 
-  const askInterest = HAS_RUNNER.includes(adsRunner);
-  const notePicks = note.split("; ");
-
-  function onAdsRunnerChange(value: string) {
-    setAdsRunner(value);
-    // Đang thuê ngoài thì gợi ý sẵn thuê phòng marketing; tự chạy / có nhân sự thì gợi ý mua Key.
-    setInterest(HAS_RUNNER.includes(value) && value !== "thue-ngoai" ? "key-mcp" : "thue-phong-mkt");
-  }
-
-  function toggleSuggestion(text: string) {
-    setNote((current) => {
-      const parts = current.split("; ");
-      if (parts.includes(text)) return parts.filter((p) => p !== text).join("; ");
-      return current.trim() ? `${current.trim()}; ${text}` : text;
-    });
-  }
+  // Tự chạy / có team thì tư vấn mua Key Ads MCP; còn lại là thuê phòng marketing.
+  const interest: Interest = choice === "tu-chay" ? "key-mcp" : "thue-phong-mkt";
 
   // Tra IP công khai của khách ngay khi form hiện ra, để lúc bấm gửi đã có sẵn (máy chủ không tự thấy được IP thật).
   useEffect(() => {
     void lookupBrowserIp();
   }, []);
 
+  function openForm() {
+    flushSync(() => setFormOpen(true));
+    document.getElementById("name")?.focus();
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // interest lấy từ state: khi câu hỏi thêm đang ẩn thì form không có ô này.
-    const raw = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), interest };
+    // adsRunner và interest lấy từ tình huống khách đã chọn: form không có ô riêng cho hai mục này.
+    const raw = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), adsRunner: choice, interest };
     const parsed = consultInputSchema.safeParse(raw);
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -260,95 +279,165 @@ function ConsultForm({ onSent }: { onSent: (sent: Sent) => void }) {
 
   return (
     <>
-      <h3 className="text-center text-lg font-black text-white">Thông tin đăng ký tư vấn</h3>
-      <p className="mt-1 text-center text-sm text-[#96b8b1]">Chưa cần thanh toán. Nextgency liên hệ tư vấn cho bạn trước.</p>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h3 className="text-[22px] leading-tight font-extrabold text-white sm:text-2xl">Phòng Marketing Ads AI</h3>
+        <span className="rounded-full bg-[#2ee6c9] px-2 py-[3px] text-[10px] leading-none font-extrabold tracking-wide text-[#06110f] uppercase">1 người</span>
+      </div>
+      <p className="mt-1 text-sm text-[#96b8b1]">Chưa cần thanh toán · Zalo liên hệ trong 24h</p>
 
-      <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="name" label="Họ và tên *" error={errors.name}>
-            <input id="name" name="name" autoComplete="name" placeholder="VD: Nguyễn Văn A" aria-invalid={!!errors.name} className={inputCls} />
-          </Field>
-          <Field id="phone" label="Số điện thoại / Zalo *" error={errors.phone}>
-            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="VD: 0901234567" aria-invalid={!!errors.phone} className={inputCls} />
-          </Field>
-        </div>
-        <Field id="email" label="Email (không bắt buộc)" error={errors.email}>
-          <input id="email" name="email" type="email" autoComplete="email" placeholder="VD: email@gmail.com" aria-invalid={!!errors.email} className={inputCls} />
-        </Field>
-        <SelectField id="business" name="business" label="Bạn kinh doanh lĩnh vực gì? *" placeholder="-- Chọn lĩnh vực --" options={BUSINESS_OPTIONS} value={business} onChange={setBusiness} error={errors.business} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField id="adsRunner" name="adsRunner" label="Hiện quảng cáo đang do ai chạy? *" placeholder="-- Chọn một mục --" options={ADS_RUNNER_OPTIONS} value={adsRunner} onChange={onAdsRunnerChange} error={errors.adsRunner} />
-          <SelectField id="adBudget" name="adBudget" label={adsRunner === "muon-thue" ? "Dự kiến chi cho quảng cáo mỗi tháng *" : "Tiền chạy quảng cáo mỗi tháng khoảng *"} placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
-        </div>
+      <div role="radiogroup" aria-label="Quảng cáo của bạn hiện thế nào" className="mt-4 grid gap-2.5">
+        {CHOICES.map((o) => {
+          const picked = choice === o.value;
+          return (
+            <label
+              key={o.value}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-[14px] border-[1.5px] px-3.5 py-3 transition-[border-color,background-color,box-shadow] duration-200",
+                picked
+                  ? "border-[#2ee6c9] bg-[#2ee6c9]/12 shadow-[0_0_0_3px_rgba(46,230,201,.28)]"
+                  : "border-[#1f3a35] bg-[#081613] hover:border-[#2ee6c9]/45",
+              )}
+            >
+              <input
+                type="radio"
+                name="choice"
+                value={o.value}
+                checked={picked}
+                onChange={() => setChoice(o.value)}
+                className="mt-0.5 size-5 shrink-0 appearance-none rounded-full border-2 border-[#5c7a74] checked:border-[6px] checked:border-[#2ee6c9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2ee6c9]"
+              />
+              <span className="leading-snug">
+                <b className={cn("block text-[17px] font-extrabold", picked ? "text-[#2ee6c9]" : "text-[#b9d1cc]")}>{o.title}</b>
+                <small className={cn("text-[15px]", picked ? "text-[#2ee6c9]" : "text-[#96b8b1]")}>{o.description}</small>
+              </span>
+            </label>
+          );
+        })}
+      </div>
 
-        {/* Câu hỏi thêm: chỉ hiện khi đã có người chạy quảng cáo */}
-        {askInterest && (
-          <div className="grid animate-in gap-2.5 rounded-[16px] border border-[#2ee6c9]/25 bg-[#2ee6c9]/5 p-3.5 duration-300 fade-in slide-in-from-top-1 motion-reduce:animate-none">
-            <p id="interest-question" className="text-[13px] font-bold text-white">
-              {adsRunner === "thue-ngoai" ? "Bạn đang thuê bên ngoài chạy. Bạn muốn:" : "Bạn đã có người chạy quảng cáo. Bạn muốn:"}
-            </p>
-            <div role="radiogroup" aria-labelledby="interest-question" className="grid gap-2">
-              {INTEREST_OPTIONS.map((o) => (
-                <label key={o.value} className="flex cursor-pointer items-start gap-2.5 rounded-[12px] border-[1.5px] border-[#1f3a35] bg-[#081613] px-3 py-[11px] text-sm leading-[1.4] has-checked:border-[#2ee6c9]">
-                  <input
-                    type="radio"
-                    name="interest"
-                    value={o.value}
-                    checked={interest === o.value}
-                    onChange={() => setInterest(o.value)}
-                    className="mt-px size-[18px] shrink-0 appearance-none rounded-full border-2 border-[#5c7a74] checked:border-[5px] checked:border-[#2ee6c9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2ee6c9]"
-                  />
-                  <span>
-                    <b className="block font-extrabold text-white">{o.label}</b>
-                    <small className="text-[13px] text-[#96b8b1]">{o.description}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-            {interest === "key-mcp" && (
-              <a href={ADS_MCP.keyUrl} target="_blank" rel="noopener" className="justify-self-start text-[13px] font-bold text-[#2ee6c9] underline underline-offset-4">
-                Xem chi tiết Key Ads MCP →
-              </a>
-            )}
+      {/* Bảng giá theo tình huống: thuê phòng marketing (hai tình huống đầu) hoặc mua Key Ads MCP (tình huống thứ ba) */}
+      {choice === "tu-chay" ? (
+        <div className={panelCls}>
+          <p className="text-sm text-[#96b8b1]">Ads MCP · bộ công cụ cho team tự chạy</p>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-white">
+            <b className="text-[34px] leading-tight font-extrabold">{KEY_PRICE} triệu</b>
+            <small className="text-sm text-[#96b8b1]">trả 1 lần</small>
+          </p>
+          <span className={pillCls}>Không phí hằng tháng</span>
+
+          <p className="mt-4 text-[15px] font-extrabold text-white">Team của anh/chị sẽ:</p>
+          <ul className="mt-2.5 grid gap-2">
+            {KEY_BENEFITS.map((text) => (
+              <li key={text} className="flex items-start gap-2.5 text-[15px] leading-snug text-[#e8f4f1]">
+                <CheckIcon className="mt-[3px] size-4 shrink-0 text-[#2ee6c9]" strokeWidth={3} />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-[13px] leading-snug text-[#6e918a]">Nextgency cài đặt giúp · Chưa gồm máy chủ (VPS), tên miền, tài khoản AI</p>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <a
+              href="#ads-mcp"
+              className="flex h-12 items-center justify-center rounded-[12px] border border-[#1f3a35] bg-[#0a1a17] px-3 text-[15px] font-bold text-white transition-colors hover:border-[#2ee6c9]/50"
+            >
+              Xem Ads MCP là gì
+            </a>
+            <button
+              type="button"
+              onClick={openForm}
+              aria-expanded={formOpen}
+              aria-controls="consult-form"
+              className="flex h-12 cursor-pointer items-center justify-center rounded-[12px] bg-[#2ee6c9] px-3 text-[15px] font-extrabold text-[#06110f] transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              Nhận thêm tư vấn
+            </button>
           </div>
-        )}
-
-        <Field id="note" label="Bạn cần tư vấn về vấn đề gì?" error={errors.note}>
-          <div className="mt-0.5 flex flex-wrap gap-1.5">
-            {NOTE_SUGGESTIONS[interest].map((text) => {
-              const picked = notePicks.includes(text);
-              return (
-                <button
-                  key={text}
-                  type="button"
-                  aria-pressed={picked}
-                  onClick={() => toggleSuggestion(text)}
-                  className={cn(
-                    "cursor-pointer rounded-full border bg-[#081613] px-[11px] py-[7px] text-[13px] leading-[1.15] transition-colors",
-                    picked ? "border-[#2ee6c9] text-white" : "border-[#1f3a35] text-[#96b8b1] hover:border-[#2ee6c9]/50",
-                  )}
-                >
-                  {text}
-                </button>
-              );
-            })}
-          </div>
-          <textarea id="note" name="note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Chọn nhanh ở trên hoặc ghi thêm (không bắt buộc)" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 resize-y py-2.5 leading-normal")} />
-        </Field>
-
-        {/* honeypot */}
-        <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          <label htmlFor="website">Website</label>
-          <input id="website" name="website" tabIndex={-1} autoComplete="off" />
         </div>
+      ) : (
+        <div className={panelCls}>
+          <p className="text-sm text-[#96b8b1]">Phòng marketing Ads AI 1 người</p>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-white">
+            <b className="text-[34px] leading-tight font-extrabold">{ROOM_PRICE} triệu</b>
+            <small className="text-sm text-[#96b8b1]">/ tháng · chưa gồm tiền QC</small>
+          </p>
+          <span className={pillCls}>Tặng 3–5 video mỗi tháng</span>
 
-        <button type="submit" disabled={submitting} className={cn(primaryCls, "cursor-pointer disabled:opacity-70")}>
-          {submitting && <Loader2Icon className="size-4 animate-spin" />}
-          {submitting ? "Đang gửi..." : "Gửi đăng ký tư vấn"}
-        </button>
-        <HotlineLink />
-        <p className="text-center text-[11px] leading-snug text-[#6e918a]">Nextgency liên hệ qua Zalo/điện thoại trong 24 giờ.</p>
-      </form>
+          <ul className="mt-3 grid grid-cols-2 gap-2">
+            {ROOM_FEATURES.map((text) => (
+              <li key={text} className="rounded-[10px] bg-[#0e2824] px-3 py-2.5 text-sm leading-snug text-white">{text}</li>
+            ))}
+          </ul>
+
+          {demoOpen && (
+            <video
+              src="/ads-ai/demo-teal.mp4"
+              poster="/ads-ai/demo-poster-teal.jpg"
+              controls
+              playsInline
+              preload="metadata"
+              className="mt-3 aspect-video w-full animate-in rounded-[12px] border border-[#1f3a35] bg-black duration-300 fade-in motion-reduce:animate-none"
+            />
+          )}
+
+          {!formOpen && (
+            <button
+              type="button"
+              onClick={openForm}
+              aria-controls="consult-form"
+              className="mt-3 flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#2ee6c9] px-3 text-base font-extrabold text-[#06110f] transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              Tôi muốn thuê · Tiếp tục
+            </button>
+          )}
+          {!demoOpen && (
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              className="mx-auto mt-3.5 block cursor-pointer text-[15px] font-bold text-[#2ee6c9] underline underline-offset-4"
+            >
+              Xem demo trước
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Form đăng ký tư vấn. Ẩn bằng `hidden` (không gỡ khỏi trang) để chữ khách đã gõ không mất khi đổi tình huống. */}
+      <div id="consult-form" hidden={!formOpen} className="mt-3 rounded-[16px] border border-[#1f3a35] bg-[#081613]/60 p-4 sm:p-[18px]">
+        <form onSubmit={onSubmit} noValidate className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="name" label="Họ và tên *" error={errors.name}>
+              <input id="name" name="name" autoComplete="name" placeholder="VD: Nguyễn Văn A" aria-invalid={!!errors.name} className={inputCls} />
+            </Field>
+            <Field id="phone" label="Số điện thoại / Zalo *" error={errors.phone}>
+              <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="VD: 0901234567" aria-invalid={!!errors.phone} className={inputCls} />
+            </Field>
+          </div>
+          <Field id="email" label="Email (không bắt buộc)" error={errors.email}>
+            <input id="email" name="email" type="email" autoComplete="email" placeholder="VD: email@gmail.com" aria-invalid={!!errors.email} className={inputCls} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField id="business" name="business" label="Bạn kinh doanh lĩnh vực gì? *" placeholder="-- Chọn lĩnh vực --" options={BUSINESS_OPTIONS} value={business} onChange={setBusiness} error={errors.business} />
+            <SelectField id="adBudget" name="adBudget" label={choice === "muon-thue" ? "Dự kiến chi cho quảng cáo mỗi tháng *" : "Tiền chạy quảng cáo mỗi tháng khoảng *"} placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
+          </div>
+          <Field id="note" label="Bạn cần tư vấn về vấn đề gì? (không bắt buộc)" error={errors.note}>
+            <textarea id="note" name="note" rows={2} maxLength={500} placeholder="Ghi thêm điều bạn muốn hỏi" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 resize-y py-2.5 leading-normal")} />
+          </Field>
+
+          {/* honeypot */}
+          <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+            <label htmlFor="website">Website</label>
+            <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+          </div>
+
+          <button type="submit" disabled={submitting} className={cn(primaryCls, "cursor-pointer disabled:opacity-70")}>
+            {submitting && <Loader2Icon className="size-4 animate-spin" />}
+            {submitting ? "Đang gửi..." : "Gửi đăng ký tư vấn"}
+          </button>
+          <HotlineLink />
+          <p className="text-center text-[11px] leading-snug text-[#6e918a]">Nextgency liên hệ qua Zalo/điện thoại trong 24 giờ.</p>
+        </form>
+      </div>
     </>
   );
 }
