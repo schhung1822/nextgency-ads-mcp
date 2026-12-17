@@ -338,7 +338,9 @@ function ConsultForm({ onSent }: { onSent: (sent: Sent) => void }) {
 
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             <a
-              href="#ads-mcp"
+              href={`${ADS_MCP.keyUrl}?utm_source=auto-ads-ai&utm_content=form-key-panel`}
+              target="_blank"
+              rel="noopener"
               className="flex h-12 items-center justify-center rounded-[12px] border border-[#1f3a35] bg-[#0a1a17] px-3 text-[15px] font-bold text-white transition-colors hover:border-[#2ee6c9]/50"
             >
               Xem Ads MCP là gì
