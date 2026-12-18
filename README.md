@@ -21,7 +21,7 @@ Bảng `consult_leads` (mỗi lượt gửi form là một dòng, giờ lưu the
 
 | Nhóm cột | Cột |
 |---|---|
-| Khách điền | `ref` (mã TV… trong thẻ Lark), `name`, `phone`, `email`, `business`, `ads_runner`, `ad_budget`, `interest` (mua Key Ads MCP hay thuê phòng marketing; form chỉ hỏi khi đã có người chạy quảng cáo, không hỏi thì ghi là thuê phòng marketing), `note` (thắc mắc / điều khách muốn được tư vấn, không bắt buộc) |
+| Khách điền | `ref` (mã TV… trong thẻ Lark), `name`, `phone`, `email`, `business`, `ads_runner`, `ad_budget`, `interest` (mua Key Ads MCP hay thuê phòng marketing; form chỉ hỏi khi đã có người chạy quảng cáo, không hỏi thì ghi là thuê phòng marketing), `note` (thắc mắc / điều khách muốn được tư vấn, bắt buộc) |
 | Dấu vết lượt truy cập | `client_ip`, `ip_source`, `user_agent`, `fbp`, `fbc`, `page_url` (địa chỉ trang kèm utm/fbclid), `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
 | Trạng thái | `lark_notified_at` (trống = chưa báo được về Lark, cần liên hệ khách theo bảng), `created_at` |
 

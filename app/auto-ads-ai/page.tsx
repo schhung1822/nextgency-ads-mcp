@@ -5,7 +5,6 @@ import { LadiDemoPlayer } from "@/components/ads-mcp/ladi-demo-player";
 import { LadiHeroVideo } from "@/components/ads-mcp/ladi-hero-video";
 import { LadiMcpFlow } from "@/components/ads-mcp/ladi-mcp-flow";
 import AnimatedContent from "@/components/react-bits/AnimatedContent";
-import NeonGlyphs from "@/components/react-bits/NeonGlyphs";
 import SpotlightCard from "@/components/react-bits/SpotlightCard";
 import StarBorder from "@/components/react-bits/StarBorder";
 import { ADS_MCP, POLICIES, SITE, formatVnd, telHref } from "@/lib/site";
@@ -118,22 +117,6 @@ export default function AdsMcpPage() {
 
       <main>
         <header className="hero" id="top">
-          {/* Nền Neon Glyphs (reactbits): chữ neon trôi trong không gian 3D. Chỉ để trang trí nên ẩn khỏi trình đọc màn hình. */}
-          <div className="hero-bg" aria-hidden>
-            <NeonGlyphs
-              colors={["#2ee6c9", "#62f2da", "#16c4ac", "#9ff3e4", "#0f8f80"]}
-              characters="0123456789ADSAI%$+<>#"
-              cellSize={16}
-              speed={0.12}
-              glow={1}
-              brightness={1.35}
-              aberration={0.25}
-              fade={0.85}
-              opacity={0.9}
-              burstOnClick={false}
-              dpr={1}
-            />
-          </div>
           <div className="w">
             <AnimatedContent trigger="mount" stagger={0.12} distance={34} duration={0.9} delay={0.1}>
               <h1>

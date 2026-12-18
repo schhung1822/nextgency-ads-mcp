@@ -422,8 +422,8 @@ function ConsultForm({ onSent }: { onSent: (sent: Sent) => void }) {
             <SelectField id="business" name="business" label="Bạn kinh doanh lĩnh vực gì? *" placeholder="-- Chọn lĩnh vực --" options={BUSINESS_OPTIONS} value={business} onChange={setBusiness} error={errors.business} />
             <SelectField id="adBudget" name="adBudget" label={choice === "muon-thue" ? "Dự kiến chi cho quảng cáo mỗi tháng *" : "Tiền chạy quảng cáo mỗi tháng khoảng *"} placeholder="-- Chọn mức --" options={AD_BUDGET_OPTIONS} value={adBudget} onChange={setAdBudget} error={errors.adBudget} />
           </div>
-          <Field id="note" label="Bạn cần tư vấn về vấn đề gì? (không bắt buộc)" error={errors.note}>
-            <textarea id="note" name="note" rows={2} maxLength={500} placeholder="Ghi thêm điều bạn muốn hỏi" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 resize-y py-2.5 leading-normal")} />
+          <Field id="note" label="Bạn cần tư vấn về vấn đề gì? *" error={errors.note}>
+            <textarea id="note" name="note" rows={2} maxLength={500} placeholder="Ghi điều bạn muốn được tư vấn" aria-invalid={!!errors.note} className={cn(inputCls, "h-auto min-h-20 resize-y py-2.5 leading-normal")} />
           </Field>
 
           {/* honeypot */}

@@ -47,8 +47,12 @@ export const consultInputSchema = z.object({
   adsRunner: z.enum(valuesOf(ADS_RUNNER_OPTIONS), "Vui lòng chọn một mục"),
   adBudget: z.enum(valuesOf(AD_BUDGET_OPTIONS), "Vui lòng chọn một mức"),
   interest: z.enum(["key-mcp", "thue-phong-mkt"] satisfies Interest[]).optional().default("thue-phong-mkt"),
-  // Thắc mắc / điều khách muốn được tư vấn — không bắt buộc. 500 ký tự = độ dài cột `consult_leads.note`.
-  note: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự").optional().default(""),
+  // Thắc mắc / điều khách muốn được tư vấn — bắt buộc. 500 ký tự = độ dài cột `consult_leads.note`.
+  note: z
+    .string("Vui lòng ghi vấn đề bạn cần tư vấn")
+    .trim()
+    .min(1, "Vui lòng ghi vấn đề bạn cần tư vấn")
+    .max(500, "Tối đa 500 ký tự"),
   // honeypot — người thật không thấy ô này
   website: z.string().max(0).optional().default(""),
 });
