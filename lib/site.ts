@@ -25,6 +25,17 @@ export const SITE = {
 } as const;
 
 /**
+ * Ảnh thumbnail khi chia sẻ link lên mạng xã hội. Trang nào tự khai báo `openGraph` phải gắn lại `images: [SHARE_IMAGE]`,
+ * vì Next.js thay cả object openGraph của layout gốc chứ không gộp. Đổi ảnh thì đổi luôn tên file để mạng xã hội không dùng ảnh cũ đã cache.
+ */
+export const SHARE_IMAGE = {
+  url: "/img/thum-mxh.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Giải pháp chạy ads với AI cho doanh nghiệp",
+};
+
+/**
  * Gói "Phòng marketing AI" ở trang /auto-ads-ai — thuê theo tháng, khác sản phẩm/giá với SITE.price ở trang chủ.
  * Server luôn dùng giá này khi tạo đơn có plan "ads-mcp" (xem app/api/orders/route.ts) — client không gửi giá lên.
  */

@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { GlobalFooter } from "@/components/global/footer";
 import { Footer } from "@/components/landing/sections";
 import { HtmlLang } from "@/components/landing/html-lang";
-import { GLOBAL, GLOBAL_POLICIES, LEGAL, LEGAL_GLOBAL, POLICIES, SITE } from "@/lib/site";
+import { GLOBAL, GLOBAL_POLICIES, LEGAL, LEGAL_GLOBAL, POLICIES, SHARE_IMAGE, SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /** "vi" = trang chính sách tiếng Việt (/terms, /privacy, /policies/...) · "global" = bản tiếng Anh cho trang /global. */
@@ -150,5 +150,5 @@ export const legalMeta = (title: string, description: string, locale: LegalLocal
   title: `${title} | Nextgency`,
   description,
   robots: { index: true, follow: true },
-  ...(locale === "global" ? { openGraph: { title: `${title} | Nextgency`, description, locale: "en_US" } } : {}),
+  ...(locale === "global" ? { openGraph: { title: `${title} | Nextgency`, description, locale: "en_US", images: [SHARE_IMAGE] } } : {}),
 });
