@@ -22,7 +22,10 @@ export type Order = {
   note: string;
   /** Đơn vị nhỏ nhất của `currency` (VND: đồng, USD: cent). */
   currency: Currency;
+  /** Số tiền cần thanh toán — đã trừ giảm giá nếu có. */
   amount: number;
+  /** Mã giảm giá đã áp dụng và số tiền được giảm (giá gốc = amount + discount.amount). Không dùng mã thì không có. */
+  discount?: { code: string; amount: number };
   paidAmount: number;
   paidAt?: string;
   paidVia?: PaidVia;
@@ -49,7 +52,7 @@ export type Order = {
 };
 
 export type NewOrder = Pick<Order, "code" | "name" | "phone" | "email" | "github" | "note" | "amount"> &
-  Partial<Pick<Order, "currency" | "country" | "marketingOptIn" | "trackConsent" | "business" | "adsRunner" | "adBudget">> & {
+  Partial<Pick<Order, "currency" | "country" | "marketingOptIn" | "trackConsent" | "business" | "adsRunner" | "adBudget" | "discount">> & {
     /** "ads-mcp" = đơn đăng ký tư vấn ở /auto-ads-ai — ghi kèm business/adsRunner/adBudget (cần đã chạy `npm run db:migrate`). */
     plan?: "default" | "ads-mcp";
   };
@@ -78,6 +81,9 @@ type Row = RowDataPacket & {
   ads_runner?: string | null;
   ad_budget?: string | null;
   amount: number;
+  // Mã giảm giá: có thể chưa tồn tại ở bảng tạo từ bản trước → luôn đọc có mặc định.
+  discount_code?: string | null;
+  discount_amount?: number | null;
   paid_amount: number;
   paid_at: Date | null;
   paid_via: PaidVia | null;
@@ -109,6 +115,7 @@ function toOrder(r: Row): Order {
     note: r.note ?? "",
     currency: r.currency === "USD" ? "USD" : "VND",
     amount: Number(r.amount),
+    discount: r.discount_code ? { code: r.discount_code, amount: Number(r.discount_amount ?? 0) } : undefined,
     paidAmount: Number(r.paid_amount),
     paidAt: iso(r.paid_at),
     paidVia: r.paid_via ?? undefined,
@@ -144,7 +151,29 @@ function toOrder(r: Row): Order {
   };
 }
 
-const isDup = (e: unknown) => (e as { code?: string })?.code === "ER_DUP_ENTRY";
+const errCode = (e: unknown) => (e as { code?: string } | null)?.code;
+const isDup = (e: unknown) => errCode(e) === "ER_DUP_ENTRY";
+
+// Cột mã giảm giá của bảng `orders`, thêm sau bản đầu (CREATE TABLE IF NOT EXISTS không thêm cột vào bảng đã có).
+// Giữ đồng bộ với khối `orders` trong db/schema.sql và upgradeOrders() trong scripts/migrate.mjs.
+const DISCOUNT_DDL = [
+  "ADD COLUMN discount_code VARCHAR(40) NULL COMMENT 'Mã giảm giá đã áp dụng (bảng discount_codes); NULL = không dùng mã' AFTER amount",
+  "ADD COLUMN discount_amount INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số tiền được giảm; giá gốc = amount + discount_amount' AFTER discount_code",
+  "ADD KEY idx_discount (discount_code)",
+];
+
+/** Thêm các cột mã giảm giá còn thiếu vào bảng `orders` (khi chưa chạy `npm run db:migrate`). Gọi lại nhiều lần vẫn an toàn. */
+async function addDiscountColumns() {
+  for (const ddl of DISCOUNT_DDL) {
+    try {
+      await db().query(`ALTER TABLE orders ${ddl}`);
+    } catch (e) {
+      // Đã có sẵn (một request khác vừa thêm xong, hoặc lần trước thêm dở) → bỏ qua.
+      const code = errCode(e);
+      if (code !== "ER_DUP_FIELDNAME" && code !== "ER_DUP_KEYNAME") throw e;
+    }
+  }
+}
 
 /** Dạng rút gọn trả về cho admin API (không có dữ liệu thô). */
 export function summarizeOrder(o: Order) {
@@ -158,6 +187,8 @@ export function summarizeOrder(o: Order) {
     country: o.country ?? null,
     currency: o.currency,
     amount: o.amount,
+    discountCode: o.discount?.code ?? null,
+    discountAmount: o.discount?.amount ?? 0,
     paidAmount: o.paidAmount,
     paidVia: o.paidVia ?? null,
     paidAt: o.paidAt ?? null,
@@ -203,6 +234,25 @@ export async function createOrder(o: NewOrder): Promise<boolean> {
           o.country ?? null, o.marketingOptIn ? 1 : 0, o.trackConsent === false ? 0 : 1, now, now,
         ],
       );
+      return true;
+    }
+    if (o.discount) {
+      // Đơn VND có mã giảm giá: ghi thêm mã + số tiền giảm (`amount` là số tiền sau giảm).
+      // Bảng tạo từ bản trước chưa có 2 cột này thì tự thêm rồi ghi lại — không bắt buộc chạy `npm run db:migrate` trước.
+      const discount = o.discount;
+      const insert = () =>
+        db().execute(
+          `INSERT INTO orders (code, status, name, phone, email, github, note, amount, discount_code, discount_amount, consent_at, created_at)
+           VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [o.code, o.name, o.phone, o.email, o.github, o.note || null, o.amount, discount.code, discount.amount, now, now],
+        );
+      try {
+        await insert();
+      } catch (e) {
+        if (errCode(e) !== "ER_BAD_FIELD_ERROR") throw e;
+        await addDiscountColumns();
+        await insert();
+      }
       return true;
     }
     // Đơn VND giữ nguyên câu lệnh cũ để không phụ thuộc việc đã migrate hay chưa.

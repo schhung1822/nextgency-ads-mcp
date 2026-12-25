@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { resolveClientIp } from "@/lib/client-ip";
+import { DISCOUNT_ERROR_VI, resolveDiscount } from "@/lib/discounts";
 import { createOrder, getOrder, isPersistent, rateLimit, type Order } from "@/lib/orders";
 import { orderInputSchema } from "@/lib/order-schema";
 import { buildPaymentInfo, generateOrderCode, isSepayConfigured } from "@/lib/sepay";
@@ -56,17 +57,38 @@ export async function POST(request: Request) {
     );
   }
 
-  const { website: _honeypot, consent: _consent, plan, ...data } = parsed.data;
+  const { website: _honeypot, consent: _consent, plan, discountCode, ...data } = parsed.data;
   void _honeypot;
   void _consent;
 
   // Giá luôn lấy từ server theo gói đã chọn — client không gửi giá lên.
-  const amount = plan === "ads-mcp" ? ADS_MCP.price : SITE.price;
+  const listPrice = plan === "ads-mcp" ? ADS_MCP.price : SITE.price;
+
+  // Mã giảm giá chỉ áp dụng cho đơn mua Ads MCP Simple ở trang chủ. Server tự tra bảng `discount_codes` và tính
+  // số tiền giảm; mã không dùng được thì báo lỗi ở ô nhập mã, không âm thầm tạo đơn giá gốc.
+  let discount: { code: string; amount: number } | undefined;
+  if (discountCode && plan === "default") {
+    try {
+      const result = await resolveDiscount(discountCode, listPrice);
+      if (!result.ok) {
+        return NextResponse.json(
+          { error: "Mã giảm giá chưa dùng được. Vui lòng kiểm tra lại.", fieldErrors: { discountCode: DISCOUNT_ERROR_VI[result.reason] } },
+          { status: 400, headers: noStore },
+        );
+      }
+      discount = { code: result.code, amount: result.discount };
+    } catch (e) {
+      console.error("[orders] lỗi DB khi kiểm tra mã giảm giá", e);
+      return NextResponse.json({ error: "Không tạo được đơn hàng, vui lòng thử lại." }, { status: 500, headers: noStore });
+    }
+  }
+  const amount = listPrice - (discount?.amount ?? 0);
+
   let code: string | null = null;
   try {
     for (let i = 0; i < 5 && !code; i++) {
       const candidate = generateOrderCode();
-      if (await createOrder({ ...data, plan, code: candidate, amount })) code = candidate;
+      if (await createOrder({ ...data, plan, code: candidate, amount, discount })) code = candidate;
     }
   } catch (e) {
     console.error("[orders] lỗi DB khi tạo đơn", e);
@@ -100,6 +122,8 @@ export async function POST(request: Request) {
     {
       code,
       amount,
+      // Mã giảm giá đã áp dụng (mã + số tiền được giảm); null = đơn giá gốc.
+      discount: discount ?? null,
       payment: buildPaymentInfo(code, amount),
       tracking: true,
     },

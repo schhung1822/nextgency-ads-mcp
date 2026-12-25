@@ -18,6 +18,10 @@ const vi = {
   githubConfirm: "Quyền vào repo sẽ được cấp cho tài khoản này. Đúng là tài khoản của bạn?",
   note: "Ghi chú (không bắt buộc)",
   notePh: "VD: đã có VPS chưa, chạy nền tảng nào, thời gian tiện để setup…",
+  discount: "Mã giảm giá (không bắt buộc)",
+  discountPh: "Nhập mã nếu có",
+  discountApply: "Áp dụng",
+  discountApplied: (code: string, off: string, total: string) => `Đã áp dụng mã ${code}: giảm ${off}, còn ${total}.`,
   consentPrefix: "Tôi đã đọc và đồng ý với ",
   consentTerms: "Điều khoản sử dụng",
   consentPayment: "Chính sách thanh toán & hoàn tiền",
@@ -31,6 +35,7 @@ const vi = {
     github404: "Không tìm thấy tài khoản GitHub này. Kiểm tra lại tên đăng nhập (username).",
     createFailed: "Không tạo được đơn hàng. Vui lòng thử lại.",
     network: "Lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.",
+    discountCheck: "Chưa kiểm tra được mã giảm giá. Vui lòng thử lại.",
   } as Record<string, string>,
   // null = dùng thông báo gốc từ schema (tiếng Việt)
   fieldErrors: null as Record<string, string> | null,
@@ -41,6 +46,7 @@ const vi = {
   qrAlt: (code: string) => `Mã QR thanh toán đơn ${code}`,
   amount: "Số tiền cần chuyển",
   amountLabel: "số tiền",
+  payDiscount: (code: string, off: string) => `Đã áp dụng mã ${code} · giảm ${off}`,
   bank: "Ngân hàng",
   account: "Số tài khoản",
   holder: "Chủ tài khoản",
@@ -77,6 +83,15 @@ const vi = {
   bookingLink: "tự chọn lịch hỗ trợ setup",
   urgent: "Cần gấp? ",
   close: "Đóng",
+  // Hộp quà ở góc trang: mã giảm giá đang được tặng (tiêu đề + mô tả riêng lấy từ bảng discount_codes).
+  giftAria: "Mở hộp quà: mã giảm giá dành cho bạn",
+  giftDefaultTitle: "Quà tặng dành cho bạn",
+  giftCodeLabel: "Mã giảm giá của bạn",
+  giftCopy: "Sao chép",
+  giftCopyLabel: "mã giảm giá",
+  giftSave: (off: string, total: string) => `Giảm ${off} khi mua ${SITE.productName}, chỉ còn ${total}.`,
+  giftExpires: (time: string) => `Hạn dùng: đến ${time}.`,
+  giftUse: "Dùng mã ngay",
 };
 
 export type CheckoutText = typeof vi;
@@ -98,6 +113,10 @@ const en: CheckoutText = {
   githubConfirm: "Repo access will be granted to this account. Is this your account?",
   note: "Notes (optional)",
   notePh: "E.g. do you have a VPS yet, which platforms you run, good times for setup…",
+  discount: "Discount code (optional)",
+  discountPh: "Enter a code if you have one",
+  discountApply: "Apply",
+  discountApplied: (code: string, off: string, total: string) => `Code ${code} applied: ${off} off, you pay ${total}.`,
   consentPrefix: "I have read and agree to the ",
   consentTerms: "Terms of use",
   consentPayment: "Payment & refund policy",
@@ -111,6 +130,7 @@ const en: CheckoutText = {
     github404: "We couldn't find this GitHub account. Please check the username.",
     createFailed: "We couldn't create your order. Please try again.",
     network: "Connection error. Please check your network and try again.",
+    discountCheck: "We couldn't check this discount code. Please try again.",
   } as Record<string, string>,
   fieldErrors: {
     name: "Please enter your full name (2–80 characters)",
@@ -118,6 +138,7 @@ const en: CheckoutText = {
     email: "Please enter a valid email address",
     github: "Invalid GitHub username (e.g. nextgency) — or leave it blank",
     note: "Notes can be up to 500 characters",
+    discountCode: "This discount code isn't valid or can no longer be used",
     consent: "Please confirm you have read and agree to continue",
   } as Record<string, string> | null,
   payTitle: "Scan the QR code to pay",
@@ -127,6 +148,7 @@ const en: CheckoutText = {
   qrAlt: (code: string) => `Payment QR code for order ${code}`,
   amount: "Amount to transfer",
   amountLabel: "amount",
+  payDiscount: (code: string, off: string) => `Code ${code} applied · ${off} off`,
   bank: "Bank",
   account: "Account number",
   holder: "Account holder",
@@ -163,6 +185,14 @@ const en: CheckoutText = {
   bookingLink: "pick a setup time yourself",
   urgent: "Urgent? ",
   close: "Close",
+  giftAria: "Open your gift: a discount code for you",
+  giftDefaultTitle: "A gift for you",
+  giftCodeLabel: "Your discount code",
+  giftCopy: "Copy",
+  giftCopyLabel: "discount code",
+  giftSave: (off: string, total: string) => `${off} off ${SITE.productName}, you pay only ${total}.`,
+  giftExpires: (time: string) => `Valid until ${time} (Vietnam time).`,
+  giftUse: "Use this code now",
 };
 
 export const CHECKOUT_TEXT: Record<"vi" | "en", CheckoutText> = { vi, en };

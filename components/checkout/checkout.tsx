@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -27,15 +27,19 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Vnd } from "@/components/landing/vnd";
 import { getVisitTracking, lookupBrowserIp, trackPurchaseComplete, trackRegistrationComplete } from "@/lib/analytics-client";
-import { orderInputSchema } from "@/lib/order-schema";
+import { normalizeDiscountCode, orderInputSchema } from "@/lib/order-schema";
 import { SITE, formatVnd } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { GiftBox } from "./gift-box";
 import { CHECKOUT_TEXT, type CheckoutText } from "./text";
 
 type Locale = "vi" | "en";
 type PaymentInfo = { bank: string; accountNumber: string; accountName: string; qrUrl: string };
+// Mã giảm giá và số tiền được giảm.
+type Discount = { code: string; amount: number };
+// amount = số tiền cần chuyển (đã trừ giảm giá). discount = mã đã áp dụng cho đơn, không có nếu đơn giá gốc.
 // github = "" khi khách không điền (không bắt buộc). phone dùng để nhắc khách "sẽ liên hệ qua Zalo số này".
-type Pending = { code: string; amount: number; payment: PaymentInfo; tracking: boolean; github?: string; phone?: string };
+type Pending = { code: string; amount: number; discount?: Discount | null; payment: PaymentInfo; tracking: boolean; github?: string; phone?: string };
 type PayStatus = "pending" | "paid" | "underpaid";
 type InviteState = "invited" | "already" | "error" | "skipped" | null;
 type GhUser = { status: "ok"; login: string; name: string | null; avatar: string };
@@ -47,7 +51,9 @@ const POLL_MAX_MS = 30 * 60 * 1000;
 const linkCls = "font-medium text-iris underline underline-offset-4";
 const primaryCls = "bg-brand-button inline-flex items-center justify-center gap-2 rounded-full font-semibold text-white transition-opacity hover:opacity-90";
 
-const Ctx = createContext<{ open: () => void }>({ open: () => {} });
+// discount: mở form đặt hàng với mã giảm giá đã áp dụng sẵn (khách bấm "Dùng mã ngay" trong hộp quà).
+type OpenOptions = { discount?: Discount };
+const Ctx = createContext<{ open: (opts?: OpenOptions) => void }>({ open: () => {} });
 const TextCtx = createContext<{ tx: CheckoutText; locale: Locale }>({ tx: CHECKOUT_TEXT.vi, locale: "vi" });
 
 /** id của khung thanh toán PayPal trong mục Giá ở trang /en (xem Pricing trong components/landing/sections.tsx). */
@@ -75,16 +81,32 @@ function PayPalScrollProvider({ children }: { children: React.ReactNode }) {
 function QrCheckoutProvider({ children, locale }: { children: React.ReactNode; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
+  // Mã khách lấy từ hộp quà: form đặt hàng mở ra đã điền và áp dụng sẵn (giữ cho các lần mở sau trong lượt xem trang này).
+  const [gifted, setGifted] = useState<Discount | null>(null);
   // Mở popup: nếu khách đang có đơn chờ thanh toán (lỡ đóng / tải lại trang) thì khôi phục.
-  const openDialog = useCallback(() => {
-    setPending((current) => current ?? readSaved());
-    setOpen(true);
-  }, []);
+  const openDialog = useCallback(
+    (opts?: OpenOptions) => {
+      let next = pending ?? readSaved();
+      if (opts?.discount) {
+        setGifted(opts.discount);
+        // Đơn đang chờ chưa dùng mã này: quay về form để đặt lại với mã (như khi khách bấm "Nhập lại thông tin").
+        if (next && next.discount?.code !== opts.discount.code) {
+          writeSaved(null);
+          next = null;
+        }
+      }
+      setPending(next);
+      setOpen(true);
+    },
+    [pending],
+  );
+  const tx = CHECKOUT_TEXT[locale];
   return (
     <Ctx value={{ open: openDialog }}>
-      <TextCtx value={{ tx: CHECKOUT_TEXT[locale], locale }}>
+      <TextCtx value={{ tx, locale }}>
         {children}
-        <CheckoutDialog open={open} onOpenChange={setOpen} pending={pending} setPending={setPending} />
+        <GiftBox tx={tx} locale={locale} onUse={(discount) => openDialog({ discount })} />
+        <CheckoutDialog open={open} onOpenChange={setOpen} pending={pending} setPending={setPending} gifted={gifted} />
       </TextCtx>
     </Ctx>
   );
@@ -96,7 +118,7 @@ export function BuyStarButton({ children, className }: { children: React.ReactNo
   return (
     <StarBorder
       type="button"
-      onClick={open}
+      onClick={() => open()}
       color="#9ed6ff"
       trailColor="#c08dfe"
       radius={999}
@@ -116,7 +138,7 @@ export function BuyHeaderButton({ children, className }: { children: React.React
   return (
     <StarBorder
       type="button"
-      onClick={open}
+      onClick={() => open()}
       color="#9ed6ff"
       trailColor="#c08dfe"
       radius={999}
@@ -156,11 +178,14 @@ function CheckoutDialog({
   onOpenChange,
   pending,
   setPending,
+  gifted,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   pending: Pending | null;
   setPending: (p: Pending | null) => void;
+  /** Mã khách lấy từ hộp quà — form đặt hàng áp dụng sẵn. */
+  gifted: Discount | null;
 }) {
   const { locale } = useContext(TextCtx);
   const [status, setStatus] = useState<PayStatus>("pending");
@@ -217,6 +242,8 @@ function CheckoutDialog({
       >
         {!pending ? (
           <OrderForm
+            key={gifted?.code ?? ""}
+            initialDiscount={gifted}
             onCreated={(p) => {
               writeSaved(p);
               setStatus("pending");
@@ -235,12 +262,24 @@ function CheckoutDialog({
 
 /* ------------------------------ Bước 1: thông tin ------------------------------ */
 
-function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
+function OrderForm({
+  onCreated,
+  initialDiscount,
+}: {
+  onCreated: (p: Pending) => void;
+  /** Mã lấy từ hộp quà: điền sẵn vào ô mã và hiện luôn giá sau giảm (server vẫn tính lại lúc tạo đơn). */
+  initialDiscount?: Discount | null;
+}) {
   const { tx, locale } = useContext(TextCtx);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [consent, setConsent] = useState(false);
   const [ghUser, setGhUser] = useState<GhUser | null>(null);
+  // Mã giảm giá khách đã bấm "Áp dụng" và server báo dùng được — chỉ để hiện giá sau giảm; lúc tạo đơn server tính lại.
+  const [applied, setApplied] = useState<Discount | null>(initialDiscount ?? null);
+  const [checkingCode, setCheckingCode] = useState(false);
+  const discountRef = useRef<HTMLInputElement>(null);
+  const price = SITE.price - (applied?.amount ?? 0);
 
   // Tra IP công khai của khách ngay khi form mở, để lúc đặt hàng đã có sẵn (máy chủ không tự thấy được IP thật).
   useEffect(() => {
@@ -249,6 +288,45 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
 
   // Thông báo lỗi từng ô: bản tiếng Việt lấy từ schema, bản tiếng Anh dịch theo tên ô.
   const fieldMsg = (field: string, fallback: string) => tx.fieldErrors?.[field] ?? fallback;
+
+  const setDiscountError = (message?: string) =>
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (message) next.discountCode = message;
+      else delete next.discountCode;
+      return next;
+    });
+
+  async function applyCode() {
+    const code = normalizeDiscountCode(discountRef.current?.value ?? "");
+    if (!code || checkingCode) return;
+    setCheckingCode(true);
+    try {
+      const res = await fetch(`/api/discount/check?code=${encodeURIComponent(code)}`, { cache: "no-store" });
+      const data = (await res.json()) as { status?: string; message?: string; code?: string; discount?: number };
+      // Khách đã sửa ô mã trong lúc chờ: bỏ kết quả của mã cũ.
+      if (normalizeDiscountCode(discountRef.current?.value ?? "") !== code) return;
+      if (data.status === "ok" && data.code && typeof data.discount === "number") {
+        setApplied({ code: data.code, amount: data.discount });
+        setDiscountError();
+        return;
+      }
+      setApplied(null);
+      // Mã không dùng được: bản tiếng Việt hiện đúng lý do server trả về. Lỗi khác (thử quá nhiều lần, DB lỗi): mời thử lại.
+      setDiscountError(
+        data.status === "invalid"
+          ? fieldMsg("discountCode", data.message ?? tx.errors.discountCheck)
+          : locale === "vi"
+            ? (data.message ?? tx.errors.discountCheck)
+            : tx.errors.discountCheck,
+      );
+    } catch {
+      setApplied(null);
+      setDiscountError(tx.errors.discountCheck);
+    } finally {
+      setCheckingCode(false);
+    }
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -294,6 +372,7 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
         if (data.fieldErrors) {
           const fe: Record<string, string> = {};
           for (const [k, v] of Object.entries(data.fieldErrors as Record<string, string>)) fe[k] = fieldMsg(k, v);
+          if (fe.discountCode) setApplied(null); // mã vừa hết hạn / hết lượt: bỏ giá sau giảm đang hiện
           setErrors(fe);
         }
         toast.error(locale === "vi" ? (data.error ?? tx.errors.createFailed) : tx.errors.createFailed);
@@ -314,7 +393,8 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
         <DialogTitle className="text-xl font-semibold">{tx.formTitle}</DialogTitle>
         <DialogDescription className="text-sm">
           {tx.formDescBefore}
-          <strong className="text-foreground"><Vnd amount={SITE.price} locale={locale} /></strong>
+          {applied && <s className="mr-1.5"><Vnd amount={SITE.price} locale={locale} /></s>}
+          <strong className="text-foreground"><Vnd amount={price} locale={locale} /></strong>
           {tx.formDescAfter}
         </DialogDescription>
       </DialogHeader>
@@ -349,6 +429,43 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
         <Field id="note" label={tx.note} error={errors.note}>
           <Textarea id="note" name="note" rows={2} placeholder={tx.notePh} className="min-h-20" />
         </Field>
+        <Field id="discountCode" label={tx.discount} error={errors.discountCode}>
+          <div className="flex gap-2">
+            <Input
+              ref={discountRef}
+              id="discountCode"
+              name="discountCode"
+              defaultValue={initialDiscount?.code ?? ""}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={60}
+              placeholder={tx.discountPh}
+              aria-invalid={!!errors.discountCode}
+              className="h-11 uppercase placeholder:normal-case"
+              onChange={() => {
+                setApplied(null);
+                setDiscountError();
+              }}
+              onKeyDown={(e) => {
+                // Enter trong ô mã = bấm "Áp dụng", không gửi cả form.
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void applyCode();
+                }
+              }}
+            />
+            <Button type="button" variant="outline" onClick={applyCode} disabled={checkingCode} className="h-11 min-w-24 px-4 text-sm font-semibold">
+              {checkingCode ? <Loader2Icon className="size-4 animate-spin" /> : tx.discountApply}
+            </Button>
+          </div>
+          {applied && (
+            <p role="status" className="flex items-start gap-1.5 text-sm font-medium text-emerald-700">
+              <CheckCircle2Icon className="mt-0.5 size-4 shrink-0" />
+              {tx.discountApplied(applied.code, formatVnd(applied.amount, locale), formatVnd(price, locale))}
+            </p>
+          )}
+        </Field>
 
         <div className="grid gap-1.5">
           <div className="flex items-start gap-2.5">
@@ -372,7 +489,7 @@ function OrderForm({ onCreated }: { onCreated: (p: Pending) => void }) {
 
         <button type="submit" disabled={submitting} className={cn(primaryCls, "h-12 w-full text-base disabled:opacity-70")}>
           {submitting ? <Loader2Icon className="size-4 animate-spin" /> : <LockIcon className="size-4" />}
-          {submitting ? tx.processing : ghUser ? tx.confirmGithub : <>{tx.continuePay}<Vnd amount={SITE.price} locale={locale} /></>}
+          {submitting ? tx.processing : ghUser ? tx.confirmGithub : <>{tx.continuePay}<Vnd amount={price} locale={locale} /></>}
         </button>
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-azure" />
@@ -413,7 +530,7 @@ function Field({
 
 function PayView({ pending, status, onBack }: { pending: Pending; status: PayStatus; onBack: () => void }) {
   const { tx, locale } = useContext(TextCtx);
-  const { code, amount, payment, tracking } = pending;
+  const { code, amount, discount, payment, tracking } = pending;
   return (
     <>
       <DialogHeader className="gap-2 pr-8">
@@ -438,6 +555,9 @@ function PayView({ pending, status, onBack }: { pending: Pending; status: PaySta
               <span className="font-mono text-3xl font-bold tracking-tight text-navy">{formatVnd(amount, locale)}</span>
               <CopyButton label={tx.amountLabel} text={String(amount)} />
             </p>
+            {discount && (
+              <p className="mt-1 text-sm font-medium text-emerald-700">{tx.payDiscount(discount.code, formatVnd(discount.amount, locale))}</p>
+            )}
           </div>
           <dl className="grid content-start gap-3.5 text-base">
             <Row label={tx.bank} value={payment.bank} />

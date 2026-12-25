@@ -37,6 +37,11 @@ export const phoneField = z
   // Số Việt Nam (0… / 84… / +84…) hoặc số quốc tế dạng +mã nước (khách từ trang /en). Tối đa 16 ký tự, vừa cột VARCHAR(20).
   .pipe(z.string().regex(/^(?:(?:\+?84|0)\d{9}|\+[1-9]\d{7,14})$/, "Số điện thoại chưa đúng (VD: 0901234567, số nước ngoài dạng +65…)"));
 
+/** Chuẩn hoá mã giảm giá khách gõ: bỏ khoảng trắng, viết hoa. */
+export const normalizeDiscountCode = (v: string) => v.replace(/\s+/g, "").toUpperCase();
+/** Dạng hợp lệ của mã giảm giá sau khi chuẩn hoá (khớp cột `discount_codes.code`). */
+export const DISCOUNT_CODE_RE = /^[A-Z0-9_-]{2,40}$/;
+
 // Dùng chung cho form (client) và API (server).
 export const orderInputSchema = z
   .object({
@@ -59,6 +64,14 @@ export const orderInputSchema = z
       .optional()
       .default(""),
     note: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự").optional().default(""),
+    // Mã giảm giá (không bắt buộc, chỉ áp dụng cho đơn trang chủ). Ở đây chỉ kiểm tra dạng chữ; mã có dùng được hay không
+    // và giảm bao nhiêu do server tra bảng `discount_codes` (lib/discounts.ts) — client không gửi số tiền giảm lên.
+    discountCode: z
+      .string()
+      .transform(normalizeDiscountCode)
+      .pipe(z.string().regex(/^(?:[A-Z0-9_-]{2,40})?$/, "Mã giảm giá không đúng. Vui lòng kiểm tra lại."))
+      .optional()
+      .default(""),
     // 3 câu hỏi riêng cho đăng ký tư vấn Ads MCP — bắt buộc khi plan "ads-mcp" (kiểm tra ở superRefine).
     business: z.union([z.literal(""), z.enum(businessValues)]).optional().default(""),
     adsRunner: z.union([z.literal(""), z.enum(adsRunnerValues)]).optional().default(""),

@@ -10,6 +10,13 @@ const vnTime = (iso: string) =>
 /** Số tiền của đơn theo đúng loại tiền (VND hoặc USD). */
 const money = (order: Order, minor: number = order.amount) => formatMoney(minor, order.currency, "vi");
 
+/** Mã giảm giá khách đã dùng cho đơn (nếu có), kèm giá gốc để đối chiếu với số tiền nhận được. */
+function discountFields(order: Order): LarkField[] {
+  if (!order.discount) return [];
+  const { code, amount } = order.discount;
+  return [{ label: "Mã giảm giá", value: `${code} · giảm ${money(order, amount)} (giá gốc ${money(order, order.amount + amount)})`, short: false }];
+}
+
 function customerFields(order: Order): LarkField[] {
   return [
     { label: "Khách hàng", value: order.name },
@@ -105,6 +112,7 @@ export async function notifyPaid(order: Order, tx?: PaidTx, extra?: string) {
     fields: [
       { label: "Mã đơn", value: order.code },
       { label: "Đã nhận", value: money(order, order.paidAmount || order.amount) },
+      ...discountFields(order),
       ...customerFields(order),
       inviteField(order.invite, hasGithub),
       ...(order.paidVia === "manual" || !tx
@@ -169,6 +177,7 @@ export async function notifyUnderpaid(order: Order, tx: PaidTx) {
       { label: "Cần thanh toán", value: money(order) },
       { label: "Đã nhận (cộng dồn)", value: money(order, order.paidAmount) },
       { label: "Còn thiếu", value: money(order, Math.max(order.amount - order.paidAmount, 0)) },
+      ...discountFields(order),
       ...customerFields(order),
       { label: "Nội dung CK", value: tx.content ?? "—", short: false },
     ],

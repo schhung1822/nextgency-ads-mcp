@@ -4,7 +4,7 @@ Next.js 16 (App Router) + shadcn/ui (base-nova) + Tailwind 4. Trang Việt Nam t
 
 ## Luồng
 
-1. Khách bấm **Mua ngay** → điền họ tên, SĐT/Zalo, email (tài khoản GitHub **không bắt buộc** — khách không rành kỹ thuật có thể bỏ trống) → `POST /api/orders`.
+1. Khách bấm **Mua ngay** → điền họ tên, SĐT/Zalo, email (tài khoản GitHub **không bắt buộc** — khách không rành kỹ thuật có thể bỏ trống), có thể nhập **mã giảm giá** (xem mục **Mã giảm giá + hộp quà**) → `POST /api/orders`.
 2. Server tạo mã đơn (`NGX` + 8 số), lưu đơn vào **MySQL** và trả về mã QR SePay (số tiền + nội dung đã điền sẵn).
 3. Khách chuyển khoản → SePay gọi `POST /api/sepay/webhook` → server đối chiếu mã đơn + số tiền.
 4. Đủ tiền → server **tự mời tài khoản GitHub của khách vào repo (quyền Read)**, đơn chuyển `paid`, gửi thẻ **Lark** (có trạng thái mời; lỗi thì thẻ đổi màu cam "CẦN MỜI GITHUB TAY"). Trang của khách tự chuyển sang màn hình "Thanh toán thành công": thông báo **nhân viên sẽ liên hệ hỗ trợ qua Zalo** (số khách đã đăng ký), trạng thái lời mời GitHub (nếu khách có điền), và nút nhắn tin **fanpage Nextgency** khi cần hỗ trợ thêm (`NEXT_PUBLIC_CONTACT_FANPAGE`, mặc định https://web.facebook.com/nextgency).
@@ -90,7 +90,7 @@ Vercel không có IP cố định, nên VPS phải cho phép kết nối từ In
 ### Tạo bảng
 Điền `DATABASE_URL` vào `.env` rồi chạy: `npm run db:migrate` (đọc [db/schema.sql](db/schema.sql); an toàn khi chạy lại). Hoặc dán file đó vào phpMyAdmin/Adminer.
 
-Các bảng chính: `orders` (đơn + trạng thái), `sepay_transactions` (giao dịch ngân hàng), `paypal_transactions` (PayPal capture), `consult_leads` (đăng ký tư vấn ở `/auto-ads-ai`), `rate_limits` và `order_tracking`. Mỗi mã giao dịch/capture chỉ được xử lý một lần.
+Các bảng chính: `orders` (đơn + trạng thái), `discount_codes` (mã giảm giá + hộp quà), `sepay_transactions` (giao dịch ngân hàng), `paypal_transactions` (PayPal capture), `consult_leads` (đăng ký tư vấn ở `/auto-ads-ai`), `rate_limits` và `order_tracking`. Mỗi mã giao dịch/capture chỉ được xử lý một lần.
 
 ### Trạng thái đơn (`orders.status`)
 | Giá trị | Ý nghĩa |
@@ -122,6 +122,63 @@ Gọi `GET /api/cron/fulfill` mỗi phút (cần header `Authorization: Bearer <
 - **Crontab trên VPS** (miễn phí, khuyến nghị): `* * * * * curl -s -H "Authorization: Bearer ADMIN_TOKEN" https://<domain>/api/cron/fulfill >/dev/null`
 - **Vercel Cron** (gói Pro): tạo `vercel.json` `{ "crons": [{ "path": "/api/cron/fulfill", "schedule": "* * * * *" }] }` và đặt `CRON_SECRET`.
 
+## Mã giảm giá + hộp quà
+
+Không có trang quản trị: thêm, sửa, tắt mã **trực tiếp trong bảng `discount_codes`** (phpMyAdmin/Adminer/TablePlus). Mã chỉ áp dụng cho đơn mua Ads MCP Simple ở **trang chủ `/` (thanh toán VND)**; trang `/en`, `/global` (PayPal) không có ô nhập mã.
+
+Bảng được tạo khi chạy `npm run db:migrate`; nếu chưa chạy, ứng dụng tự tạo bảng và tự thêm 2 cột `discount_code`, `discount_amount` vào `orders` ở lần đầu cần tới (tài khoản DB phải có quyền `CREATE`, `ALTER`).
+
+| Cột | Ý nghĩa |
+|---|---|
+| `code` | Mã khách nhập: chữ không dấu, số, `-`, `_` (2–40 ký tự). Không phân biệt hoa thường, khách gõ thừa dấu cách vẫn nhận |
+| `type`, `value` | `percent` + số % (1–100), hoặc `fixed` + số đồng được giảm |
+| `max_uses` | Số đơn **đã thanh toán** tối đa được dùng mã. `NULL` = không giới hạn |
+| `starts_at`, `expires_at` | Thời gian áp dụng, nhập theo **giờ Việt Nam**. `NULL` = áp dụng ngay / không hết hạn |
+| `active` | `0` = tạm tắt mã |
+| `note` | Ghi chú nội bộ (mã cho ai, chiến dịch nào), khách không thấy |
+| `gift_enabled`, `gift_title`, `gift_description` | Hộp quà ở góc trang chủ (xem bên dưới) |
+
+```sql
+-- Giảm 10%, không giới hạn lượt, không hết hạn
+INSERT INTO discount_codes (code, type, value) VALUES ('GIAM10', 'percent', 10);
+-- Giảm 500.000đ, tối đa 50 đơn, hết hạn cuối ngày 28/02/2027 (giờ Việt Nam)
+INSERT INTO discount_codes (code, type, value, max_uses, expires_at, note)
+  VALUES ('TET500K', 'fixed', 500000, 50, '2027-02-28 23:59:59', 'Khuyến mãi Tết');
+-- Tắt mã
+UPDATE discount_codes SET active = 0 WHERE code = 'GIAM10';
+-- Xem mã nào đã được dùng bao nhiêu đơn
+SELECT discount_code, COUNT(*) AS so_don, SUM(discount_amount) AS tong_giam
+  FROM orders WHERE status = 'paid' AND discount_code IS NOT NULL GROUP BY discount_code;
+```
+
+Cách hoạt động:
+
+- Khách gõ mã rồi bấm **Áp dụng** (`GET /api/discount/check?code=…`) để xem giá mới; khách gõ mã mà không bấm Áp dụng thì mã vẫn được tính khi gửi form. Mã sai, hết hạn, hết lượt → báo lỗi ngay tại ô nhập, không tạo đơn.
+- Số tiền giảm do **server tính** khi tạo đơn và lưu vào `orders.discount_code`, `orders.discount_amount`; `orders.amount` là số tiền khách phải chuyển (đã trừ giảm giá). Mã QR, thẻ Lark và webhook đều dùng số này.
+- Lượt dùng đếm theo **đơn đã thanh toán** (không có cột đếm riêng): đơn tạo rồi bỏ không chiếm lượt. Vì vậy nếu nhiều khách cùng tạo đơn ở những lượt cuối rồi đều thanh toán, số đơn dùng mã có thể vượt `max_uses` một chút.
+- Khách luôn phải chuyển tối thiểu **10.000₫** để hệ thống tự xác nhận đơn, nên mã giảm 100% hoặc giảm nhiều hơn giá bán sẽ được tính thành "giá bán − 10.000₫".
+- Chống dò mã: mỗi IP được thử 20 lần / 10 phút.
+
+### Hộp quà ở góc trang chủ
+
+Bật `gift_enabled = 1` cho một mã thì trang chủ hiện hộp quà nổi ở góc dưới bên phải. Khách bấm vào sẽ thấy tiêu đề, mô tả, mã giảm giá (có nút sao chép) và nút **Dùng mã ngay** (mở form mua với mã đã điền sẵn).
+
+```sql
+-- Bật hộp quà + đặt tiêu đề, mô tả
+UPDATE discount_codes
+   SET gift_enabled = 1,
+       gift_title = 'Quà Tết cho bạn',
+       gift_description = 'Giảm 500.000đ khi mua Ads MCP Simple trong tháng 2.'
+ WHERE code = 'TET500K';
+-- Tắt hộp quà (mã vẫn dùng được nếu khách tự gõ)
+UPDATE discount_codes SET gift_enabled = 0 WHERE code = 'TET500K';
+```
+
+- `gift_title` để `NULL` thì dùng tiêu đề mặc định "Quà tặng dành cho bạn"; `gift_description` để `NULL` thì không hiện mô tả (mô tả xuống dòng được). Số tiền giảm, giá còn lại và hạn dùng được tự ghi bên dưới mã.
+- Hộp quà chỉ hiện khi mã **còn dùng được** (`active = 1`, trong thời hạn, còn lượt). Mã hết hạn hoặc hết lượt thì hộp quà tự ẩn.
+- Nhiều mã cùng bật `gift_enabled` thì hiện mã tạo sau cùng (`created_at` mới nhất).
+- Thay đổi trong DB có hiệu lực trên trang sau tối đa **30 giây** (server nhớ tạm kết quả để không truy vấn DB ở mỗi lượt xem trang).
+
 ## Webhook gửi đi (gửi email cho khách)
 Đặt URL trong `.env` để hệ thống bắn dữ liệu sang n8n/Make/Zapier/server riêng của bạn:
 
@@ -148,6 +205,8 @@ Ví dụ `order.paid`:
 }
 ```
 `order.created` có cùng cấu trúc nhưng `status: "pending"`, không có `githubInvite` và `transaction`.
+
+Trong `order` còn có `discountCode` (mã giảm giá khách dùng, `null` nếu không dùng) và `discountAmount` (số tiền được giảm, `0` nếu không dùng); `order.amount` là số tiền sau giảm, giá gốc = `amount + discountAmount`.
 
 Xác minh chữ ký (Node):
 ```js

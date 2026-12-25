@@ -40,6 +40,9 @@ async function upgradeOrders() {
     ["business", "VARCHAR(40) NULL AFTER note"],
     ["ads_runner", "VARCHAR(40) NULL AFTER business"],
     ["ad_budget", "VARCHAR(40) NULL AFTER ads_runner"],
+    // Mã giảm giá — giữ đồng bộ với DISCOUNT_DDL trong lib/orders.ts.
+    ["discount_code", "VARCHAR(40) NULL COMMENT 'Mã giảm giá đã áp dụng (bảng discount_codes); NULL = không dùng mã' AFTER amount"],
+    ["discount_amount", "INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số tiền được giảm; giá gốc = amount + discount_amount' AFTER discount_code"],
   ];
   for (const [name, ddl] of add) {
     if (have.has(name)) continue;
@@ -50,12 +53,18 @@ async function upgradeOrders() {
     await conn.query("ALTER TABLE orders MODIFY COLUMN paid_via ENUM('sepay','manual','paypal') NULL");
     console.log("  ~ orders.paid_via: thêm giá trị 'paypal'");
   }
-  const [idx] = await conn.query(
-    "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND INDEX_NAME = 'idx_paypal_order' LIMIT 1",
-  );
-  if (!idx.length) {
-    await conn.query("ALTER TABLE orders ADD KEY idx_paypal_order (paypal_order_id)");
-    console.log("  + index orders.idx_paypal_order");
+  const indexes = [
+    ["idx_paypal_order", "paypal_order_id"],
+    ["idx_discount", "discount_code"], // đếm số đơn đã thanh toán của một mã giảm giá
+  ];
+  for (const [name, column] of indexes) {
+    const [idx] = await conn.query(
+      "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND INDEX_NAME = ? LIMIT 1",
+      [name],
+    );
+    if (idx.length) continue;
+    await conn.query(`ALTER TABLE orders ADD KEY ${name} (${column})`);
+    console.log(`  + index orders.${name}`);
   }
 }
 

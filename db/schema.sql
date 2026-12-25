@@ -11,7 +11,8 @@
 -- Chưa có DB thì tạo trước (chạy bằng tài khoản root):
 --   CREATE DATABASE nextgency CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 --
--- Tất cả DATETIME lưu theo UTC.
+-- Tất cả DATETIME lưu theo UTC. Riêng starts_at / expires_at của bảng discount_codes (bạn tự nhập tay)
+-- tính theo GIỜ VIỆT NAM.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -33,8 +34,10 @@ CREATE TABLE IF NOT EXISTS orders (
 
   -- tiền (theo đơn vị nhỏ nhất của `currency`: VND = đồng, USD = cent, vd 7900 = $79.00)
   currency           CHAR(3)      NOT NULL DEFAULT 'VND' COMMENT 'VND = trang tiếng Việt (SePay), USD = trang /global (PayPal)',
-  amount             INT UNSIGNED NOT NULL COMMENT 'Số tiền cần thanh toán (đơn vị nhỏ nhất của currency)',
-  paid_amount        INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số tiền đã nhận (cộng dồn)',
+  amount             INT UNSIGNED NOT NULL COMMENT 'Số tiền cần thanh toán, ĐÃ TRỪ giảm giá (đơn vị nhỏ nhất của currency)',
+  discount_code      VARCHAR(40)  NULL COMMENT 'Mã giảm giá đã áp dụng (bảng discount_codes); NULL = không dùng mã',
+  discount_amount    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số tiền được giảm; giá gốc = amount + discount_amount',
+  paid_amount       INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số tiền đã nhận (cộng dồn)',
   paid_at            DATETIME     NULL,
   paid_via           ENUM('sepay','manual','paypal') NULL COMMENT 'sepay=tự động, paypal=PayPal, manual=admin xác nhận tay',
   transaction_id     VARCHAR(64)  NULL COMMENT 'Mã giao dịch SePay / mã capture PayPal gần nhất',
@@ -69,7 +72,47 @@ CREATE TABLE IF NOT EXISTS orders (
   KEY idx_status_created (status, created_at),
   KEY idx_fulfill (status, fulfill_state),
   KEY idx_email (email),
-  KEY idx_paypal_order (paypal_order_id)
+  KEY idx_paypal_order (paypal_order_id),
+  KEY idx_discount (discount_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Mã giảm giá cho đơn mua Ads MCP Simple ở trang chủ (thanh toán VND). Không có trang quản trị:
+-- thêm / sửa / tắt mã trực tiếp trong bảng này. Ứng dụng tự tạo bảng ở lần đầu có khách nhập mã nếu chưa có —
+-- giữ đồng bộ với lib/discounts.ts.
+--
+-- Thêm mã (các cột không ghi ra sẽ lấy mặc định: không giới hạn lượt, không hết hạn, đang bật):
+--   INSERT INTO discount_codes (code, type, value) VALUES ('GIAM10', 'percent', 10);          -- giảm 10%
+--   INSERT INTO discount_codes (code, type, value, max_uses, expires_at, note)
+--     VALUES ('TET500K', 'fixed', 500000, 50, '2027-02-28 23:59:59', 'Khuyến mãi Tết');      -- giảm 500.000đ, 50 lượt
+-- Tắt mã:  UPDATE discount_codes SET active = 0 WHERE code = 'GIAM10';
+-- Xem số lượt đã dùng (đơn đã thanh toán):
+--   SELECT discount_code, COUNT(*) AS so_don, SUM(discount_amount) AS tong_giam
+--     FROM orders WHERE status = 'paid' AND discount_code IS NOT NULL GROUP BY discount_code;
+--
+-- HỘP QUÀ ở góc trang chủ: bật gift_enabled = 1 cho một mã thì trang chủ hiện hộp quà, khách bấm vào sẽ thấy
+-- tiêu đề + mô tả + mã đó và nút dùng mã ngay. Tắt hộp quà: gift_enabled = 0 (mã vẫn dùng được nếu khách tự gõ).
+--   UPDATE discount_codes SET gift_enabled = 1, gift_title = 'Quà Tết cho bạn',
+--     gift_description = 'Giảm 500.000đ khi mua Ads MCP Simple trong tháng 2.' WHERE code = 'TET500K';
+--   UPDATE discount_codes SET gift_enabled = 0 WHERE code = 'TET500K';
+-- Hộp quà chỉ hiện khi mã còn dùng được (đang bật, trong thời hạn, còn lượt). Nhiều mã cùng bật thì hiện mã tạo
+-- sau cùng. Thay đổi có hiệu lực trên trang sau tối đa 30 giây.
+--
+-- Lượt dùng được đếm từ các đơn ĐÃ THANH TOÁN trong bảng orders (không có cột đếm riêng).
+-- Khách luôn phải chuyển tối thiểu 10.000đ để hệ thống tự xác nhận đơn, nên mã không giảm được về 0đ.
+CREATE TABLE IF NOT EXISTS discount_codes (
+  code        VARCHAR(40)  NOT NULL COMMENT 'Mã khách nhập: chữ không dấu, số, gạch ngang, gạch dưới (2-40 ký tự), không phân biệt hoa thường',
+  type        ENUM('percent','fixed') NOT NULL COMMENT 'percent = giảm theo %, fixed = giảm số tiền cố định',
+  value       INT UNSIGNED NOT NULL COMMENT 'percent: số % (1-100) · fixed: số đồng được giảm',
+  max_uses    INT UNSIGNED NULL COMMENT 'Số đơn ĐÃ THANH TOÁN tối đa được dùng mã. NULL = không giới hạn',
+  starts_at   DATETIME     NULL COMMENT 'Bắt đầu áp dụng, GIỜ VIỆT NAM. NULL = áp dụng ngay',
+  expires_at  DATETIME     NULL COMMENT 'Hết hạn, GIỜ VIỆT NAM. NULL = không hết hạn',
+  active      TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0 = tạm tắt mã',
+  note        VARCHAR(255) NULL COMMENT 'Ghi chú nội bộ (mã cho ai, chiến dịch nào)',
+  gift_enabled     TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = hiện mã này trong hộp quà ở góc trang chủ',
+  gift_title       VARCHAR(120) NULL COMMENT 'Tiêu đề trong hộp quà. NULL = tiêu đề mặc định',
+  gift_description VARCHAR(500) NULL COMMENT 'Mô tả trong hộp quà (xuống dòng được). NULL = không hiện mô tả',
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Sổ giao dịch ngân hàng nhận từ SePay (kể cả giao dịch không khớp đơn). Khoá chính = id giao dịch SePay

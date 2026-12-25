@@ -45,7 +45,10 @@ export function buildPayload(kind: Kind, order: Order, tx?: PaidTx) {
     product: { name: SITE.productName, price: global ? GLOBAL.priceUsd : SITE.price, currency: order.currency },
     order: {
       code: order.code,
-      amount: major(order.amount),
+      amount: major(order.amount), // số tiền cần thanh toán, đã trừ giảm giá
+      // Mã giảm giá đã áp dụng và số tiền được giảm (giá gốc = amount + discountAmount); không dùng mã: null và 0
+      discountCode: order.discount?.code ?? null,
+      discountAmount: major(order.discount?.amount ?? 0),
       currency: order.currency,
       status: order.status,
       createdAt: order.createdAt,

@@ -354,3 +354,28 @@
   animation: spin-slow 9s linear infinite;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
+
+/* Hộp quà mã giảm giá ở góc trang chủ: hộp lắc nhẹ từng nhịp, tia sáng quanh hộp nhấp nháy */
+@keyframes gift-shake {
+  0%, 62%, 100% { transform: rotate(0); }
+  68% { transform: rotate(-9deg); }
+  74% { transform: rotate(8deg); }
+  80% { transform: rotate(-5deg); }
+  86% { transform: rotate(3deg); }
+  92% { transform: rotate(0); }
+}
+@utility gift-shake {
+  animation: gift-shake 4.2s ease-in-out infinite;
+  transform-origin: 50% 92%;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes gift-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.55); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@utility gift-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gift-twinkle 2.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
